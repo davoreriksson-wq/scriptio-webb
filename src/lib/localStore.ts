@@ -82,7 +82,7 @@ export function createBlankFrame(
     cameraAngle: 'Eye Level',
     cameraMovement: 'Static',
     lens: '35mm',
-    durationSec: 3.0,
+    durationSec: 0,
     actionDescription: '',
     dialogue: '',
     audioNotes: '',

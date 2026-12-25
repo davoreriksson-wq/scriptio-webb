@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { FileDown, X } from 'lucide-react';
 import { exportStoryboardToPdf } from '../lib/pdfExport';
 import {
-  formatRuntime,
+  formatDurationMinutes,
   type PdfExportOptions,
   type Storyboard,
   type StoryboardFrame,
@@ -90,7 +90,8 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
               Export Production PDF
             </h2>
             <p className="mt-1 text-xs text-[var(--md-on-surface-variant)] tabular-nums">
-              Courier · {frames.length} shots · {formatRuntime(totalRuntime)} · {pageCount}{' '}
+              Courier · {frames.length} {frames.length === 1 ? 'shot' : 'shots'}
+              {totalRuntime > 0 ? ` · ${formatDurationMinutes(totalRuntime)}` : ''} · {pageCount}{' '}
               {pageCount === 1 ? 'page' : 'pages'}
             </p>
           </div>
@@ -193,7 +194,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
             [
               { key: 'includeCameraSpecs', label: 'Camera specs (shot size, lens, angle, movement)' },
               { key: 'includeDialogueAndAudio', label: 'Dialogue lines & audio/SFX notes' },
-              { key: 'includeTimecodes', label: 'Shot durations & cumulative timecodes' },
+              { key: 'includeTimecodes', label: 'Shot durations (min) & timecodes (uncheck to hide)' },
               { key: 'includeGridOverlay', label: 'Rule-of-thirds composition grid on sketches' },
               { key: 'includeHeaderAndPages', label: 'Production header & page numbering' },
             ] as const

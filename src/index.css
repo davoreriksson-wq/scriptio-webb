@@ -2,8 +2,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-ui: "Cuisine", "Cousine", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-headline: "Roboto Black", "Roboto", system-ui, -apple-system, sans-serif;
+  --font-ui: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-headline: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   --font-screenplay: "Courier Prime", "Courier New", Courier, ui-monospace, monospace;
   --font-brand: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -243,11 +243,13 @@
 @layer base {
   html {
     font-family: var(--font-ui);
+    font-weight: 400;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
     font-family: var(--font-ui);
+    font-weight: 400;
     background-color: var(--md-surface);
     color: var(--md-on-surface);
     line-height: 1.55;
@@ -265,7 +267,7 @@
   h4,
   .font-headline {
     font-family: var(--font-headline);
-    font-weight: 900;
+    font-weight: 700;
     line-height: 1.38;
     text-wrap: balance;
   }

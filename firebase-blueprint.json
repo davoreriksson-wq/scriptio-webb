@@ -275,7 +275,7 @@
         },
         "durationSec": {
           "type": "number",
-          "description": "Shot duration in seconds (0.5 to 600)."
+          "description": "Shot duration in seconds (0 to 36000, equivalent to 0 to 600 minutes)."
         },
         "actionDescription": {
           "type": "string",

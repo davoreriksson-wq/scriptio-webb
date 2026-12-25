@@ -180,7 +180,7 @@ function docToFrame(snap: QueryDocumentSnapshot<DocumentData>): StoryboardFrame 
     cameraAngle: safeCameraAngle(data.cameraAngle),
     cameraMovement: safeCameraMovement(data.cameraMovement),
     lens: typeof data.lens === 'string' ? data.lens : '35mm',
-    durationSec: sanitizeDuration(typeof data.durationSec === 'number' ? data.durationSec : 3),
+    durationSec: sanitizeDuration(typeof data.durationSec === 'number' ? data.durationSec : 0),
     actionDescription: typeof data.actionDescription === 'string' ? data.actionDescription : '',
     dialogue: typeof data.dialogue === 'string' ? data.dialogue : '',
     audioNotes: typeof data.audioNotes === 'string' ? data.audioNotes : '',

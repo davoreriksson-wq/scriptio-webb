@@ -1,6 +1,8 @@
 import { jsPDF } from 'jspdf';
 import {
+  formatMinutes,
   isLeftAlignedTransition,
+  sanitizeSceneDurationMin,
   type Screenplay,
   type ScreenplayPdfOptions,
 } from '../types/screenplay';
@@ -260,6 +262,18 @@ function buildScreenplayPdf(
         break;
     }
 
+    const sceneDur =
+      el.type === 'scene_heading' && options.includeSceneDurations
+        ? sanitizeSceneDurationMin(el.durationMin)
+        : undefined;
+    const sceneDurLabel = sceneDur !== undefined ? `[${formatMinutes(sceneDur)}]` : '';
+
+    if (sceneDurLabel) {
+      resetBodyFont('normal');
+      const durReserve = doc.getTextWidth(sceneDurLabel) + 4;
+      width = Math.max(40, wAction - durReserve);
+    }
+
     resetBodyFont(fontStyle);
     const wrapped = doc.splitTextToSize(text, width) as string[];
 
@@ -358,6 +372,11 @@ function buildScreenplayPdf(
           doc.text(wrapped[lineIdx], rightEdge, cursorY, { align: 'right' });
         } else {
           doc.text(wrapped[lineIdx], x, cursorY);
+        }
+        if (lineIdx === 0 && sceneDurLabel) {
+          resetBodyFont('normal');
+          doc.text(sceneDurLabel, rightEdge, cursorY, { align: 'right' });
+          resetBodyFont(fontStyle);
         }
         cursorY += LINE_HEIGHT_MM;
       }

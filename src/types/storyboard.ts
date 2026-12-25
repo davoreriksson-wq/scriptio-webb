@@ -129,8 +129,9 @@ export const BLUEPRINT_LIMITS = {
   MAX_FRAMES: 200,
   MAX_STROKES: 120,
   MAX_POINTS_PER_STROKE: 240, // 120 (x, y) pairs
-  MIN_DURATION_SEC: 0.5,
-  MAX_DURATION_SEC: 600,
+  MIN_DURATION_SEC: 0,
+  MAX_DURATION_SEC: 36000,
+  MAX_DURATION_MIN: 600,
 } as const;
 
 export const ASPECT_RATIOS: { value: AspectRatio; label: string; ratio: number }[] = [
@@ -217,11 +218,29 @@ export function sanitizeHexColor(color: string, fallback = '#FFFFFF'): string {
 }
 
 export function sanitizeDuration(val: number): number {
-  if (!Number.isFinite(val)) return 3;
+  if (!Number.isFinite(val)) return 0;
   return Math.min(
     BLUEPRINT_LIMITS.MAX_DURATION_SEC,
-    Math.max(BLUEPRINT_LIMITS.MIN_DURATION_SEC, Math.round(val * 10) / 10)
+    Math.max(BLUEPRINT_LIMITS.MIN_DURATION_SEC, Math.round(val * 100) / 100)
   );
+}
+
+export function secondsToMinutes(seconds: number): number {
+  const safe = sanitizeDuration(seconds);
+  return Math.round((safe / 60) * 100) / 100;
+}
+
+export function minutesToSeconds(minutes: number): number {
+  if (!Number.isFinite(minutes) || minutes <= 0) return 0;
+  return sanitizeDuration(minutes * 60);
+}
+
+export function formatDurationMinutes(seconds: number): string {
+  const mins = secondsToMinutes(seconds);
+  const text = Number.isInteger(mins)
+    ? String(mins)
+    : mins.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  return `${text} min`;
 }
 
 /**

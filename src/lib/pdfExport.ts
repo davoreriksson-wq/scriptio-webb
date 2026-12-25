@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import {
-  formatRuntime,
+  formatDurationMinutes,
   formatTimecode,
   type PdfExportOptions,
   type Storyboard,
@@ -91,7 +91,7 @@ function buildStoryboardPdf(
       board.director ? `Director: ${board.director}` : null,
       board.aspectRatio,
       `${frames.length} ${frames.length === 1 ? 'Shot' : 'Shots'}`,
-      formatRuntime(totalRuntime),
+      options.includeTimecodes && totalRuntime > 0 ? formatDurationMinutes(totalRuntime) : null,
       dateStr,
     ].filter(Boolean);
     const metaLine = (doc.splitTextToSize(metaParts.join('  ·  '), contentW) as string[])[0] || '';
@@ -146,24 +146,31 @@ function buildStoryboardPdf(
           }
 
           // Top shot headline in bold Courier
+          const timeLabel = options.includeTimecodes
+            ? frame.durationSec > 0
+              ? `${formatTimecode(startTimes[globalIdx])}  ·  ${formatDurationMinutes(frame.durationSec)}`
+              : formatTimecode(startTimes[globalIdx])
+            : '';
+          let timeReserve = 0;
+          if (timeLabel) {
+            doc.setFont('courier', 'normal');
+            doc.setFontSize(8.5);
+            timeReserve = doc.getTextWidth(timeLabel) + 4;
+          }
+
           doc.setFont('courier', 'bold');
           doc.setFontSize(10);
           doc.setTextColor(...INK_PRIMARY);
           const shotHeader = `${String(globalIdx + 1).padStart(2, '0')}. ${(frame.title || 'Untitled Shot').toUpperCase()}`;
-          const maxTitleW = options.includeTimecodes ? cellW - 38 : cellW;
+          const maxTitleW = Math.max(24, cellW - timeReserve);
           const clippedTitle = (doc.splitTextToSize(shotHeader, maxTitleW) as string[])[0] || shotHeader;
           doc.text(clippedTitle, x, y + 3.4);
 
-          if (options.includeTimecodes) {
+          if (timeLabel) {
             doc.setFont('courier', 'normal');
             doc.setFontSize(8.5);
             doc.setTextColor(...INK_MUTED);
-            doc.text(
-              `${formatTimecode(startTimes[globalIdx])}  ·  ${frame.durationSec.toFixed(1)}s`,
-              x + cellW,
-              y + 3.4,
-              { align: 'right' }
-            );
+            doc.text(timeLabel, x + cellW, y + 3.4, { align: 'right' });
           }
 
           const imgY = y + headerBarH;
@@ -276,19 +283,30 @@ function buildStoryboardPdf(
           const blockW = alignToSketch ? drawW : cellW;
 
           // Shot title row in bold Courier
+          const durLabel =
+            options.includeTimecodes && frame.durationSec > 0
+              ? formatDurationMinutes(frame.durationSec)
+              : '';
+          let durReserve = 0;
+          if (durLabel) {
+            doc.setFont('courier', 'normal');
+            doc.setFontSize(7.5);
+            durReserve = doc.getTextWidth(durLabel) + 3;
+          }
+
           doc.setFont('courier', 'bold');
           doc.setFontSize(options.layout === '3x2' ? 8.5 : 9.5);
           doc.setTextColor(...INK_PRIMARY);
           const titleLabel = `${String(globalIdx + 1).padStart(2, '0')}. ${(frame.title || 'Untitled Shot').toUpperCase()}`;
-          const maxTitleW = options.includeTimecodes ? blockW - 18 : blockW;
+          const maxTitleW = Math.max(18, blockW - durReserve);
           const clippedTitle = (doc.splitTextToSize(titleLabel, maxTitleW) as string[])[0] || titleLabel;
           doc.text(clippedTitle, blockX, y + 3.2);
 
-          if (options.includeTimecodes) {
+          if (durLabel) {
             doc.setFont('courier', 'normal');
             doc.setFontSize(7.5);
             doc.setTextColor(...INK_MUTED);
-            doc.text(`${frame.durationSec.toFixed(1)}s`, blockX + blockW, y + 3.2, {
+            doc.text(durLabel, blockX + blockW, y + 3.2, {
               align: 'right',
             });
           }
@@ -357,7 +375,7 @@ function buildStoryboardPdf(
     .replace(/^-|-$/g, '')
     .slice(0, 48);
 
-  const fileName = `${safeSlug || 'storyboard'}-scriptpilot.pdf`;
+  const fileName = `${safeSlug || 'storyboard'}-storyboard.pdf`;
   return { doc, fileName };
 }
 

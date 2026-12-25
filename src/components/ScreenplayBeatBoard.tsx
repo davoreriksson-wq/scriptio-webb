@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Clapperboard,
+  Clock,
   FileText,
   GripVertical,
   Plus,
@@ -18,9 +19,11 @@ interface ScreenplayBeatBoardProps {
   sceneGroups: ScreenplaySceneGroup[];
   activeGroupIndex: number;
   linkedShotsByScene: Record<string, { board: Storyboard; frame: StoryboardFrame }[]>;
+  showSceneDurations: boolean;
   onOpenSceneInScript: (sceneId: string) => void;
   onUpdateSceneHeading: (elementId: string, text: string) => void;
   onUpdateSceneSynopsis: (elementId: string, synopsis: string) => void;
+  onUpdateSceneDuration: (elementId: string, rawMinutes: string) => void;
   onMoveScene: (fromGroupIdx: number, toGroupIdx: number) => void;
   onDeleteScene: (groupIdx: number) => void;
   onAddScene: () => void;
@@ -30,9 +33,11 @@ export const ScreenplayBeatBoard: React.FC<ScreenplayBeatBoardProps> = ({
   sceneGroups,
   activeGroupIndex,
   linkedShotsByScene,
+  showSceneDurations,
   onOpenSceneInScript,
   onUpdateSceneHeading,
   onUpdateSceneSynopsis,
+  onUpdateSceneDuration,
   onMoveScene,
   onDeleteScene,
   onAddScene,
@@ -216,6 +221,26 @@ export const ScreenplayBeatBoard: React.FC<ScreenplayBeatBoardProps> = ({
                       {Math.max(0, group.items.length - (headingEl ? 1 : 0))}{' '}
                       {group.items.length - (headingEl ? 1 : 0) === 1 ? 'block' : 'blocks'}
                     </span>
+                    {showSceneDurations && headingEl && (
+                      <label
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[var(--md-surface-container)] text-[11px] text-[var(--md-on-surface)]"
+                      >
+                        <Clock className="w-3 h-3 text-[var(--md-primary)] shrink-0" />
+                        <input
+                          type="number"
+                          min={0}
+                          max={SCREENPLAY_LIMITS.MAX_SCENE_DURATION_MIN}
+                          step={0.5}
+                          value={headingEl.durationMin ?? ''}
+                          onChange={(e) => onUpdateSceneDuration(headingEl.id, e.target.value)}
+                          placeholder="0"
+                          aria-label={`Scene ${group.sceneNumber ?? ''} duration in minutes`}
+                          className="w-10 bg-transparent text-right text-[11px] font-bold text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/45 focus:outline-none tabular-nums"
+                        />
+                        <span className="text-[10px] text-[var(--md-on-surface-variant)]">min</span>
+                      </label>
+                    )}
                     {linkedShots.length > 0 && (
                       <span className="inline-flex items-center gap-1 text-[var(--md-primary)] font-bold">
                         <Clapperboard className="w-3 h-3" />

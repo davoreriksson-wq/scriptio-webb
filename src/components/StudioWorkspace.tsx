@@ -1,13 +1,15 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  BarChart3,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Clock,
   Copy,
   FileText,
   Grid3x3,
@@ -24,8 +26,11 @@ import {
 } from 'lucide-react';
 import {
   BLUEPRINT_LIMITS,
+  formatDurationMinutes,
   formatRuntime,
   formatTimecode,
+  minutesToSeconds,
+  secondsToMinutes,
   SHOT_SIZES,
   type GuideOverlay,
   type ShotSize,
@@ -105,8 +110,25 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 }) => {
   const [workspaceView, setWorkspaceView] = useState<'slides' | 'grid'>('slides');
   const [showInspector, setShowInspector] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<'shot' | 'stats'>('shot');
+  const [showShotDurations, setShowShotDurations] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('scriptio_show_shot_durations');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
   const [showNotesBar, setShowNotesBar] = useState(true);
   const [addingFrame, setAddingFrame] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('scriptio_show_shot_durations', String(showShotDurations));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [showShotDurations]);
 
   // Slide drag-and-drop & mobile long-press action strip state
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -226,6 +248,24 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   }, [handleUndo, handleRedo, workspaceView, frames, activeIndex, onSelectFrame]);
 
   const totalRuntime = frames.reduce((sum, f) => sum + (f.durationSec || 0), 0);
+  const timedShotCount = frames.filter((f) => (f.durationSec || 0) > 0).length;
+  const avgDurationSec = frames.length > 0 ? totalRuntime / frames.length : 0;
+
+  const shotSizeBreakdown = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const f of frames) {
+      counts.set(f.shotSize, (counts.get(f.shotSize) || 0) + 1);
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  }, [frames]);
+
+  const linkedSceneCount = useMemo(() => {
+    const ids = new Set<string>();
+    for (const f of frames) {
+      if (f.linkedSceneId) ids.add(f.linkedSceneId);
+    }
+    return ids.size;
+  }, [frames]);
 
   const startTimes: number[] = [];
   let runningTime = 0;
@@ -373,8 +413,12 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             />
             <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-[var(--md-on-surface-variant)] shrink-0 tabular-nums">
               <span>{frames.length} shots</span>
-              <span aria-hidden="true">·</span>
-              <span>{formatRuntime(totalRuntime)}</span>
+              {showShotDurations && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{formatDurationMinutes(totalRuntime)}</span>
+                </>
+              )}
               <span aria-hidden="true" className="hidden md:inline">
                 ·
               </span>
@@ -404,6 +448,23 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             </button>
           )}
 
+          {/* Show / Hide Shot Durations (min) toggle */}
+          <button
+            type="button"
+            onClick={() => setShowShotDurations((v) => !v)}
+            aria-pressed={showShotDurations}
+            aria-label={showShotDurations ? 'Hide shot durations' : 'Show shot durations'}
+            title={showShotDurations ? 'Hide shot durations (min)' : 'Show shot durations (min)'}
+            className={`min-h-[36px] min-w-[36px] sm:px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-bold transition-colors ${
+              showShotDurations
+                ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                : 'text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)]'
+            }`}
+          >
+            <Clock className="w-4 h-4" />
+            <span className="hidden xl:inline">Time</span>
+          </button>
+
           {/* Slide Sorter Grid View toggle (like Google Slides Grid View) */}
           <button
             type="button"
@@ -420,13 +481,13 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             <span className="hidden lg:inline">Grid</span>
           </button>
 
-          {/* Collapsible Shot Details Sidebar toggle (like Google Slides Format Options) */}
+          {/* Collapsible Shot Details & Stats Sidebar toggle */}
           {workspaceView === 'slides' && (
             <button
               type="button"
               onClick={() => setShowInspector((v) => !v)}
-              aria-label={showInspector ? 'Hide shot details' : 'Show shot details'}
-              title="Shot details"
+              aria-label={showInspector ? 'Hide shot details and stats' : 'Show shot details and stats'}
+              title="Shot details & stats"
               className={`min-h-[36px] min-w-[36px] sm:px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-bold transition-colors ${
                 showInspector
                   ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
@@ -809,7 +870,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                         <span className="font-bold text-[var(--md-primary)]">
                           {idx + 1} · {frame.shotSize} · {frame.lens}
                         </span>
-                        <span>{formatTimecode(startTimes[idx])}</span>
+                        {showShotDurations && (
+                          <span>
+                            {formatDurationMinutes(frame.durationSec)}
+                          </span>
+                        )}
                       </div>
 
                       <button
@@ -943,7 +1008,10 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     {/* Grouped Move Up / Move Down / Delete controls (mirrors Screenplay inline controls) */}
                     <div className="mt-1 px-1 flex items-center justify-between gap-1">
                       <span className="text-[10px] text-[var(--md-on-surface-variant)] truncate tabular-nums">
-                        {frame.shotSize} · {frame.durationSec.toFixed(1)}s
+                        {frame.shotSize}
+                        {showShotDurations && frame.durationSec > 0
+                          ? ` · ${formatDurationMinutes(frame.durationSec)}`
+                          : ''}
                       </span>
 
                       {!isReadOnly && (
@@ -1067,9 +1135,47 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     ))}
                   </select>
                   <span className="hidden md:inline text-[11px] text-[var(--md-on-surface-variant)] tabular-nums shrink-0">
-                    {activeFrame.lens} · {activeFrame.durationSec.toFixed(1)}s · TC{' '}
-                    {formatTimecode(startTimes[activeIndex] || 0)}
+                    {activeFrame.lens}
                   </span>
+                  {showShotDurations && (
+                    <>
+                      <span aria-hidden="true" className="hidden sm:inline text-[var(--md-outline)]">
+                        ·
+                      </span>
+                      <label
+                        title="Shot duration in minutes"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--md-surface-container)]/80 hover:bg-[var(--md-surface-container-high)] text-[11px] text-[var(--md-on-surface-variant)] cursor-text shrink-0 transition-colors"
+                      >
+                        <Clock className="w-3 h-3 text-[var(--md-primary)] shrink-0" />
+                        <input
+                          type="number"
+                          min={0}
+                          max={BLUEPRINT_LIMITS.MAX_DURATION_MIN}
+                          step={0.5}
+                          disabled={isReadOnly}
+                          value={activeFrame.durationSec > 0 ? secondsToMinutes(activeFrame.durationSec) : ''}
+                          onChange={(e) => {
+                            const normalized = e.target.value.replace(',', '.').trim();
+                            if (normalized === '') {
+                              onUpdateFrame(activeFrame.id, { durationSec: 0 });
+                              return;
+                            }
+                            const parsed = parseFloat(normalized);
+                            if (Number.isFinite(parsed)) {
+                              onUpdateFrame(activeFrame.id, { durationSec: minutesToSeconds(parsed) });
+                            }
+                          }}
+                          placeholder="0"
+                          aria-label="Shot duration in minutes"
+                          className="w-10 bg-transparent text-right text-[11px] font-bold text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/45 focus:outline-none tabular-nums"
+                        />
+                        <span className="text-[10px]">min</span>
+                      </label>
+                      <span className="hidden lg:inline text-[11px] text-[var(--md-on-surface-variant)] tabular-nums shrink-0">
+                        TC {formatTimecode(startTimes[activeIndex] || 0)}
+                      </span>
+                    </>
+                  )}
                   {activeFrame.linkedSceneHeading && (
                     <button
                       type="button"
@@ -1235,7 +1341,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             </div>
           </div>
 
-          {/* RIGHT COLLAPSIBLE SHOT DETAILS DRAWER (off by default, opens on demand like Google Slides sidebar) */}
+          {/* RIGHT COLLAPSIBLE SHOT DETAILS & STATS DRAWER */}
           {showInspector && (
             <>
               <div
@@ -1243,26 +1349,193 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 onClick={() => setShowInspector(false)}
                 className="fixed inset-0 top-[52px] z-20 bg-black/30 md:hidden"
               />
-              <aside className="fixed inset-y-0 right-0 top-[52px] z-30 w-full max-w-[340px] md:static md:top-auto md:w-[320px] xl:w-[350px] shrink-0 bg-[var(--md-surface)] border-l border-[var(--md-outline-variant)]/70 overflow-y-auto p-4 pb-28 shadow-2xl md:shadow-none">
-                <div className="flex items-center justify-end mb-2 md:hidden">
-                  <button
-                    type="button"
-                    onClick={() => setShowInspector(false)}
-                    aria-label="Close shot details"
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)]"
+              <aside className="fixed inset-y-0 right-0 top-[52px] z-30 w-full max-w-[340px] md:static md:top-auto md:w-[320px] xl:w-[350px] shrink-0 bg-[var(--md-surface)] border-l border-[var(--md-outline-variant)]/70 flex flex-col overflow-hidden shadow-2xl md:shadow-none">
+                {/* Sidebar Header + Shot / Stats Tabs */}
+                <div className="shrink-0 px-4 pt-3.5 pb-2.5 space-y-2.5 border-b border-[var(--md-outline-variant)]/60">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[var(--md-on-surface-variant)]">
+                      Storyboard
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowInspector(false)}
+                      aria-label="Close sidebar"
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)]"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div
+                    role="tablist"
+                    aria-label="Storyboard sidebar sections"
+                    className="grid grid-cols-2 p-1 gap-1 rounded-full bg-[var(--md-surface-container)]"
                   >
-                    <X className="w-4 h-4" />
-                  </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={inspectorTab === 'shot'}
+                      onClick={() => setInspectorTab('shot')}
+                      className={`min-h-[32px] px-2 rounded-full inline-flex items-center justify-center gap-1.5 text-[11px] font-bold transition-colors ${
+                        inspectorTab === 'shot'
+                          ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                          : 'text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]'
+                      }`}
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                      <span>Shot</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={inspectorTab === 'stats'}
+                      onClick={() => setInspectorTab('stats')}
+                      className={`min-h-[32px] px-2 rounded-full inline-flex items-center justify-center gap-1.5 text-[11px] font-bold transition-colors ${
+                        inspectorTab === 'stats'
+                          ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                          : 'text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]'
+                      }`}
+                    >
+                      <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Stats</span>
+                    </button>
+                  </div>
                 </div>
-                <ShotInspector
-                  frame={activeFrame}
-                  shotIndex={activeIndex}
-                  readOnly={isReadOnly}
-                  screenplays={screenplays}
-                  defaultScriptId={linkedScript?.id || ''}
-                  onOpenScriptScene={(scriptId, sceneId) => onOpenScriptScene(scriptId, sceneId)}
-                  onUpdate={(patch) => onUpdateFrame(activeFrame.id, patch)}
-                />
+
+                {/* Sidebar Body */}
+                <div className="flex-1 overflow-y-auto p-4 pb-28">
+                  {inspectorTab === 'shot' ? (
+                    <ShotInspector
+                      frame={activeFrame}
+                      shotIndex={activeIndex}
+                      readOnly={isReadOnly}
+                      screenplays={screenplays}
+                      defaultScriptId={linkedScript?.id || ''}
+                      onOpenScriptScene={(scriptId, sceneId) => onOpenScriptScene(scriptId, sceneId)}
+                      onUpdate={(patch) => onUpdateFrame(activeFrame.id, patch)}
+                    />
+                  ) : (
+                    <div className="space-y-3">
+                      {/* Total Duration in Minutes */}
+                      <div className="p-3 rounded-2xl bg-[var(--md-surface-container-low)]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] uppercase tracking-wider text-[var(--md-on-surface-variant)]">
+                            Total Duration
+                          </span>
+                          <Clock className="w-3.5 h-3.5 text-[var(--md-primary)]" />
+                        </div>
+                        <div className="mt-1 font-headline text-xl tabular-nums text-[var(--md-on-surface)]">
+                          {formatDurationMinutes(totalRuntime)}
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-[var(--md-on-surface-variant)] tabular-nums">
+                          {timedShotCount} / {frames.length}{' '}
+                          {frames.length === 1 ? 'shot' : 'shots'} timed
+                          {totalRuntime > 0 ? ` · ${formatRuntime(totalRuntime)}` : ''}
+                        </div>
+                      </div>
+
+                      {/* Core Storyboard Stats Grid */}
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="p-3 rounded-2xl bg-[var(--md-surface-container-low)]">
+                          <div className="text-[10px] uppercase tracking-wider text-[var(--md-on-surface-variant)]">
+                            Avg / Shot
+                          </div>
+                          <div className="mt-1 font-headline text-lg tabular-nums">
+                            {formatDurationMinutes(avgDurationSec)}
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-2xl bg-[var(--md-surface-container-low)]">
+                          <div className="text-[10px] uppercase tracking-wider text-[var(--md-on-surface-variant)]">
+                            Shots
+                          </div>
+                          <div className="mt-1 font-headline text-lg tabular-nums">
+                            {frames.length}
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-2xl bg-[var(--md-surface-container-low)]">
+                          <div className="text-[10px] uppercase tracking-wider text-[var(--md-on-surface-variant)]">
+                            Aspect Ratio
+                          </div>
+                          <div className="mt-1 font-headline text-lg tabular-nums">
+                            {board.aspectRatio}
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-2xl bg-[var(--md-surface-container-low)]">
+                          <div className="text-[10px] uppercase tracking-wider text-[var(--md-on-surface-variant)]">
+                            Linked Scenes
+                          </div>
+                          <div className="mt-1 font-headline text-lg tabular-nums">
+                            {linkedSceneCount}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Duration by Shot Breakdown */}
+                      <div className="p-3 rounded-2xl bg-[var(--md-surface-container-low)] space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] uppercase tracking-wider text-[var(--md-on-surface-variant)]">
+                            Duration by Shot
+                          </span>
+                          <span className="text-[10px] font-bold text-[var(--md-primary)] tabular-nums">
+                            {formatDurationMinutes(totalRuntime)}
+                          </span>
+                        </div>
+                        <div className="space-y-1 max-h-56 overflow-y-auto">
+                          {frames.map((frame, idx) => {
+                            const isCurrent = frame.id === activeFrame.id;
+                            return (
+                              <button
+                                key={frame.id}
+                                type="button"
+                                onClick={() => onSelectFrame(frame.id)}
+                                className={`w-full px-2 py-1.5 rounded-xl flex items-center justify-between gap-2 text-left transition-colors ${
+                                  isCurrent
+                                    ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                                    : 'hover:bg-[var(--md-surface-container)]'
+                                }`}
+                              >
+                                <span className="text-[11px] truncate">
+                                  <span className="font-bold tabular-nums mr-1.5">
+                                    {String(idx + 1).padStart(2, '0')}.
+                                  </span>
+                                  {frame.title || `Shot ${String(idx + 1).padStart(2, '0')}`}
+                                </span>
+                                <span
+                                  className={`text-[10px] tabular-nums shrink-0 ${
+                                    frame.durationSec > 0
+                                      ? 'font-bold text-[var(--md-primary)]'
+                                      : 'text-[var(--md-on-surface-variant)]/60'
+                                  }`}
+                                >
+                                  {frame.durationSec > 0
+                                    ? formatDurationMinutes(frame.durationSec)
+                                    : '—'}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Shot Size Breakdown */}
+                      {shotSizeBreakdown.length > 0 && (
+                        <div className="p-3 rounded-2xl bg-[var(--md-surface-container-low)] space-y-2">
+                          <div className="text-[10px] uppercase tracking-wider text-[var(--md-on-surface-variant)]">
+                            Shot Sizes
+                          </div>
+                          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs tabular-nums">
+                            {shotSizeBreakdown.map(([size, count]) => (
+                              <div key={size} className="flex items-center justify-between">
+                                <span className="text-[var(--md-on-surface-variant)]">{size}</span>
+                                <span className="font-bold">{count}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </aside>
             </>
           )}

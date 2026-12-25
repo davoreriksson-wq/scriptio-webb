@@ -13,6 +13,7 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   Clapperboard,
+  Clock,
   ExternalLink,
   FileText,
   Film,
@@ -41,10 +42,12 @@ import {
   cycleElementTypeOnTab,
   extractBaseLocation,
   extractScreenplayScenes,
+  formatMinutes,
   getNextElementTypeOnEnter,
   groupElementsIntoScenes,
   isLeftAlignedTransition,
   normalizeCharacterName,
+  sanitizeSceneDurationMin,
   SCREENPLAY_ELEMENT_META,
   SCREENPLAY_LIMITS,
   type Screenplay,
@@ -192,6 +195,22 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
   const [highlightedSceneId, setHighlightedSceneId] = useState<string | null>(null);
   const [linkingSceneId, setLinkingSceneId] = useState<string | null>(null);
   const [openNoteSceneIds, setOpenNoteSceneIds] = useState<Record<string, boolean>>({});
+  const [showSceneDurations, setShowSceneDurations] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('scriptio_show_scene_durations');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('scriptio_show_scene_durations', String(showSceneDurations));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [showSceneDurations]);
 
   // Find & Replace state
   const [showFindBar, setShowFindBar] = useState(false);
@@ -624,6 +643,24 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
     const next = elements.map((el) =>
       el.id === elementId ? { ...el, [field]: value.slice(0, max) } : el
     );
+    commitElements(next);
+  };
+
+  const handleChangeSceneDuration = (elementId: string, rawValue: string) => {
+    const normalized = rawValue.replace(',', '.').trim();
+    const parsed = normalized === '' ? undefined : parseFloat(normalized);
+    const cleanDuration = sanitizeSceneDurationMin(parsed);
+    pushUndoSnapshot('typing', `${elementId}_durationMin`);
+    const next = elements.map((el) => {
+      if (el.id !== elementId) return el;
+      const updated: ScreenplayElement = { ...el };
+      if (cleanDuration !== undefined) {
+        updated.durationMin = cleanDuration;
+      } else {
+        delete updated.durationMin;
+      }
+      return updated;
+    });
     commitElements(next);
   };
 
@@ -1107,7 +1144,15 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
               className="w-full max-w-[340px] md:max-w-[440px] xl:max-w-[560px] bg-transparent font-headline text-base sm:text-xl md:text-2xl lg:text-[28px] leading-tight tracking-tight text-[var(--md-on-surface)] focus:outline-none focus:bg-[var(--md-surface-container-low)] rounded-lg px-1.5 -mx-1.5 py-0.5 truncate"
             />
             <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-[var(--md-on-surface-variant)] shrink-0 tabular-nums">
-              {scenes.length} {scenes.length === 1 ? 'scene' : 'scenes'} · ~{script.pageCount}p · ~{stats.estimatedMinutes}m
+              {scenes.length} {scenes.length === 1 ? 'scene' : 'scenes'} · ~{script.pageCount}p
+              {showSceneDurations && (
+                <>
+                  {' · '}
+                  {stats.plannedSceneMinutes > 0
+                    ? formatMinutes(stats.plannedSceneMinutes)
+                    : `~${stats.estimatedMinutes} min`}
+                </>
+              )}
             </span>
           </div>
         </div>
@@ -1124,6 +1169,22 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
               <ExternalLink className="w-3 h-3 opacity-75" />
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setShowSceneDurations((v) => !v)}
+            aria-pressed={showSceneDurations}
+            aria-label={showSceneDurations ? 'Hide scene durations' : 'Show scene durations'}
+            title={showSceneDurations ? 'Hide scene durations (min)' : 'Show scene durations (min)'}
+            className={`min-h-[34px] min-w-[34px] sm:min-h-[36px] sm:min-w-[36px] lg:px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-bold transition-colors ${
+              showSceneDurations
+                ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                : 'text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)]'
+            }`}
+          >
+            <Clock className="w-4 h-4" />
+            <span className="hidden xl:inline">Time</span>
+          </button>
 
           <button
             type="button"
@@ -1760,6 +1821,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
           stats={stats}
           activeSceneId={activeSceneId}
           linkedShotCountByScene={linkedShotCountByScene}
+          showSceneDurations={showSceneDurations}
           onSelectScene={jumpToScene}
           onSelectElement={(elId) => jumpToElement(elId)}
           onAddScene={() => handleInsertNewScene('INT. ', sceneGroups.length - 1)}
@@ -1771,9 +1833,11 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
             sceneGroups={sceneGroups}
             activeGroupIndex={activeGroupIndex}
             linkedShotsByScene={linkedShotsByScene}
+            showSceneDurations={showSceneDurations}
             onOpenSceneInScript={jumpToScene}
             onUpdateSceneHeading={handleChangeText}
             onUpdateSceneSynopsis={(elId, syn) => handleChangeSceneMeta(elId, 'synopsis', syn)}
+            onUpdateSceneDuration={handleChangeSceneDuration}
             onMoveScene={handleMoveScene}
             onDeleteScene={handleDeleteScene}
             onAddScene={() => handleInsertNewScene('INT. ', sceneGroups.length - 1)}
@@ -1885,6 +1949,18 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                         p. {group.pageNumber}
                       </span>
 
+                      {isCollapsed && showSceneDurations && group.headingElement?.durationMin !== undefined && (
+                        <>
+                          <span aria-hidden="true" className="text-[var(--md-outline)] shrink-0">
+                            ·
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[var(--md-primary)] tabular-nums shrink-0">
+                            <Clock className="w-3 h-3" />
+                            {formatMinutes(group.headingElement.durationMin)}
+                          </span>
+                        </>
+                      )}
+
                       {isCollapsed && (
                         <>
                           <span aria-hidden="true" className="text-[var(--md-outline)] shrink-0">
@@ -1906,6 +1982,32 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                         </>
                       )}
                     </button>
+
+                    {!isCollapsed && showSceneDurations && group.headingElement && (
+                      <label
+                        draggable={false}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={(e) => e.stopPropagation()}
+                        title="Scene duration in minutes"
+                        className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--md-surface-container)]/80 hover:bg-[var(--md-surface-container-high)] text-[11px] text-[var(--md-on-surface-variant)] cursor-text shrink-0 transition-colors"
+                      >
+                        <Clock className="w-3 h-3 text-[var(--md-primary)] shrink-0" />
+                        <input
+                          type="number"
+                          min={0}
+                          max={SCREENPLAY_LIMITS.MAX_SCENE_DURATION_MIN}
+                          step={0.5}
+                          value={group.headingElement.durationMin ?? ''}
+                          onChange={(e) =>
+                            handleChangeSceneDuration(group.headingElement!.id, e.target.value)
+                          }
+                          placeholder="0"
+                          aria-label={`Scene ${group.sceneNumber ?? ''} duration in minutes`}
+                          className="w-10 bg-transparent text-right text-[11px] font-bold text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/45 focus:outline-none tabular-nums"
+                        />
+                        <span className="text-[10px]">min</span>
+                      </label>
+                    )}
                   </div>
 
                   <div
@@ -1981,9 +2083,9 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                   </div>
                 </div>
 
-                {/* Optional Scene Beat Summary & Production Note Drawer */}
+                {/* Optional Scene Beat Summary, Script Note & Duration Drawer */}
                 {!isCollapsed && group.headingElement && openNoteSceneIds[group.id] && (
-                  <div className="mb-3 p-3 rounded-2xl bg-[var(--md-surface-container)]/70 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="mb-3 p-3 rounded-2xl bg-[var(--md-surface-container)]/70 grid grid-cols-1 sm:grid-cols-[1fr_1fr_132px] gap-2.5">
                     <label className="block">
                       <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--md-on-surface-variant)] mb-1">
                         Beat Summary (Index Card)
@@ -2012,6 +2114,23 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                         }
                         placeholder="Revision reminder, prop, or pacing note..."
                         className="w-full px-2.5 py-1.5 rounded-xl bg-[var(--md-surface-card)] text-xs text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/50 focus:outline-none"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--md-on-surface-variant)] mb-1">
+                        Duration (min)
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={SCREENPLAY_LIMITS.MAX_SCENE_DURATION_MIN}
+                        step={0.5}
+                        value={group.headingElement.durationMin ?? ''}
+                        onChange={(e) =>
+                          handleChangeSceneDuration(group.headingElement!.id, e.target.value)
+                        }
+                        placeholder="0"
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-[var(--md-surface-card)] text-xs text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/50 focus:outline-none tabular-nums"
                       />
                     </label>
                   </div>

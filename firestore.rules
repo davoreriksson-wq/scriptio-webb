@@ -164,7 +164,7 @@ service cloud.firestore {
         && data.cameraAngle in ['Eye Level', 'Low Angle', 'High Angle', 'Dutch Tilt', 'Birds Eye', 'Worms Eye']
         && data.cameraMovement in ['Static', 'Pan', 'Tilt', 'Dolly In', 'Dolly Out', 'Tracking', 'Handheld', 'Crane', 'Zoom']
         && data.lens is string && data.lens.size() <= 24
-        && (data.durationSec is number) && data.durationSec >= 0.5 && data.durationSec <= 600
+        && (data.durationSec is number) && data.durationSec >= 0 && data.durationSec <= 36000
         && data.actionDescription is string && data.actionDescription.size() <= 1200
         && data.dialogue is string && data.dialogue.size() <= 800
         && data.audioNotes is string && data.audioNotes.size() <= 500

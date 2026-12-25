@@ -8,7 +8,11 @@ import {
   BLUEPRINT_LIMITS,
   CAMERA_ANGLES,
   CAMERA_MOVEMENTS,
+  formatDurationMinutes,
+  formatRuntime,
   LENS_PRESETS,
+  minutesToSeconds,
+  secondsToMinutes,
   SHOT_SIZES,
   type CameraAngle,
   type CameraMovement,
@@ -104,7 +108,8 @@ export const ShotInspector: React.FC<ShotInspectorProps> = ({
           Shot {String(shotIndex + 1).padStart(2, '0')}
         </h2>
         <span className="text-[11px] text-[var(--md-on-surface-variant)] tabular-nums">
-          {frame.shotSize} · {frame.lens} · {frame.durationSec.toFixed(1)}s
+          {frame.shotSize} · {frame.lens}
+          {frame.durationSec > 0 ? ` · ${formatDurationMinutes(frame.durationSec)}` : ''}
         </span>
       </div>
 
@@ -290,25 +295,33 @@ export const ShotInspector: React.FC<ShotInspectorProps> = ({
         </div>
       </div>
 
-      {/* Duration Control */}
+      {/* Duration Control (Minutes) */}
       <div>
         <div className="flex items-center justify-between mb-1">
           <label htmlFor="shot-duration" className="text-[11px] font-bold text-[var(--md-on-surface-variant)]">
-            Duration (s)
+            Duration (min)
           </label>
           <span className="text-[11px] font-bold text-[var(--md-primary)] tabular-nums">
-            {frame.durationSec.toFixed(1)}s
+            {formatDurationMinutes(frame.durationSec)}
+            {frame.durationSec > 0 && frame.durationSec % 60 !== 0 && (
+              <span className="ml-1 font-normal text-[var(--md-on-surface-variant)]">
+                ({formatRuntime(frame.durationSec)})
+              </span>
+            )}
           </span>
         </div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            disabled={readOnly || frame.durationSec <= 0.5}
-            onClick={() =>
-              onUpdate({
-                durationSec: Math.max(0.5, Math.round((frame.durationSec - 0.5) * 10) / 10),
-              })
-            }
+            disabled={readOnly || frame.durationSec <= 0}
+            onClick={() => {
+              const nextMins = Math.max(
+                0,
+                Math.round((secondsToMinutes(frame.durationSec) - 0.5) * 100) / 100
+              );
+              onUpdate({ durationSec: minutesToSeconds(nextMins) });
+            }}
+            aria-label="Decrease duration by 0.5 minutes"
             className="min-h-[38px] min-w-[38px] rounded-xl bg-[var(--md-surface-container)] font-bold text-sm disabled:opacity-40 hover:bg-[var(--md-surface-container-high)]"
           >
             -
@@ -316,27 +329,36 @@ export const ShotInspector: React.FC<ShotInspectorProps> = ({
           <input
             id="shot-duration"
             type="number"
-            min={0.5}
-            max={600}
+            min={0}
+            max={BLUEPRINT_LIMITS.MAX_DURATION_MIN}
             step={0.5}
             disabled={readOnly}
-            value={frame.durationSec}
+            value={frame.durationSec > 0 ? secondsToMinutes(frame.durationSec) : ''}
+            placeholder="0"
             onChange={(e) => {
-              const parsed = parseFloat(e.target.value);
+              const normalized = e.target.value.replace(',', '.').trim();
+              if (normalized === '') {
+                onUpdate({ durationSec: 0 });
+                return;
+              }
+              const parsed = parseFloat(normalized);
               if (Number.isFinite(parsed)) {
-                onUpdate({ durationSec: Math.max(0.5, Math.min(600, parsed)) });
+                onUpdate({ durationSec: minutesToSeconds(parsed) });
               }
             }}
             className={`${inputBase} text-center tabular-nums`}
           />
           <button
             type="button"
-            disabled={readOnly || frame.durationSec >= 600}
-            onClick={() =>
-              onUpdate({
-                durationSec: Math.min(600, Math.round((frame.durationSec + 0.5) * 10) / 10),
-              })
-            }
+            disabled={readOnly || frame.durationSec >= BLUEPRINT_LIMITS.MAX_DURATION_SEC}
+            onClick={() => {
+              const nextMins = Math.min(
+                BLUEPRINT_LIMITS.MAX_DURATION_MIN,
+                Math.round((secondsToMinutes(frame.durationSec) + 0.5) * 100) / 100
+              );
+              onUpdate({ durationSec: minutesToSeconds(nextMins) });
+            }}
+            aria-label="Increase duration by 0.5 minutes"
             className="min-h-[38px] min-w-[38px] rounded-xl bg-[var(--md-surface-container)] font-bold text-sm disabled:opacity-40 hover:bg-[var(--md-surface-container-high)]"
           >
             +

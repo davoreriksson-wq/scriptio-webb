@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   BarChart3,
   Clapperboard,
+  Clock,
   Film,
   MapPin,
   Plus,
@@ -10,7 +11,11 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { ScreenplaySceneSummary, ScreenplayStats } from '../types/screenplay';
+import {
+  formatMinutes,
+  type ScreenplaySceneSummary,
+  type ScreenplayStats,
+} from '../types/screenplay';
 
 interface ScreenplayNavigatorProps {
   isOpen: boolean;
@@ -18,6 +23,7 @@ interface ScreenplayNavigatorProps {
   stats: ScreenplayStats;
   activeSceneId: string | null;
   linkedShotCountByScene: Record<string, number>;
+  showSceneDurations?: boolean;
   onSelectScene: (sceneId: string) => void;
   onSelectElement: (elementId: string) => void;
   onAddScene: () => void;
@@ -32,6 +38,7 @@ export const ScreenplayNavigator: React.FC<ScreenplayNavigatorProps> = ({
   stats,
   activeSceneId,
   linkedShotCountByScene,
+  showSceneDurations = true,
   onSelectScene,
   onSelectElement,
   onAddScene,
@@ -197,6 +204,12 @@ export const ScreenplayNavigator: React.FC<ScreenplayNavigatorProps> = ({
                       </span>
                       <div className="flex items-center gap-1.5 text-[var(--md-on-surface-variant)]">
                         {scene.note && <StickyNote className="w-3 h-3" />}
+                        {showSceneDurations && scene.durationMin !== undefined && (
+                          <span className="inline-flex items-center gap-0.5 text-[var(--md-primary)] font-bold">
+                            <Clock className="w-2.5 h-2.5" />
+                            {formatMinutes(scene.durationMin)}
+                          </span>
+                        )}
                         {linkedShots > 0 && (
                           <span className="inline-flex items-center gap-0.5 text-[var(--md-primary)] font-bold">
                             <Clapperboard className="w-3 h-3" />
@@ -309,6 +322,23 @@ export const ScreenplayNavigator: React.FC<ScreenplayNavigatorProps> = ({
 
         {tab === 'stats' && (
           <div className="space-y-3 px-1">
+            {/* Total Planned Scene Duration (User-entered minutes) */}
+            <div className="p-3 rounded-2xl bg-[var(--md-surface-card)]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] uppercase tracking-wider text-[var(--md-on-surface-variant)]">
+                  Scene Duration
+                </span>
+                <Clock className="w-3.5 h-3.5 text-[var(--md-primary)]" />
+              </div>
+              <div className="mt-1 font-headline text-xl tabular-nums text-[var(--md-on-surface)]">
+                {formatMinutes(stats.plannedSceneMinutes)}
+              </div>
+              <div className="mt-0.5 text-[10px] text-[var(--md-on-surface-variant)] tabular-nums">
+                {stats.timedSceneCount} / {stats.sceneCount}{' '}
+                {stats.sceneCount === 1 ? 'scene' : 'scenes'} timed
+              </div>
+            </div>
+
             {/* Core Runtime & Length */}
             <div className="grid grid-cols-2 gap-2">
               <div className="p-3 rounded-2xl bg-[var(--md-surface-card)]">
@@ -340,6 +370,43 @@ export const ScreenplayNavigator: React.FC<ScreenplayNavigatorProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* Per-Scene Duration Breakdown */}
+            {scenes.length > 0 && (
+              <div className="p-3 rounded-2xl bg-[var(--md-surface-card)] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] uppercase tracking-wider text-[var(--md-on-surface-variant)]">
+                    Duration by Scene
+                  </span>
+                  <span className="text-[10px] font-bold text-[var(--md-primary)] tabular-nums">
+                    {formatMinutes(stats.plannedSceneMinutes)}
+                  </span>
+                </div>
+                <div className="space-y-1 max-h-48 overflow-y-auto">
+                  {scenes.map((scene) => (
+                    <button
+                      key={scene.id}
+                      type="button"
+                      onClick={() => handleJumpScene(scene.id)}
+                      className="w-full px-2 py-1.5 rounded-xl flex items-center justify-between gap-2 text-left hover:bg-[var(--md-surface-container)] transition-colors"
+                    >
+                      <span className="font-screenplay text-[11px] text-[var(--md-on-surface)] truncate">
+                        {scene.sceneNumber}. {scene.heading}
+                      </span>
+                      <span
+                        className={`text-[10px] tabular-nums shrink-0 ${
+                          scene.durationMin !== undefined
+                            ? 'font-bold text-[var(--md-primary)]'
+                            : 'text-[var(--md-on-surface-variant)]/60'
+                        }`}
+                      >
+                        {scene.durationMin !== undefined ? formatMinutes(scene.durationMin) : '—'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Action vs Dialogue Balance */}
             <div className="p-3 rounded-2xl bg-[var(--md-surface-card)] space-y-2">

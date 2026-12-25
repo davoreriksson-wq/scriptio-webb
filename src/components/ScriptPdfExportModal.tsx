@@ -2,7 +2,12 @@ import React, { useState } from 'react';
 import { Check, Download, FileCode2, FileText, X } from 'lucide-react';
 import { exportScreenplayToFdx, exportScreenplayToFountain } from '../lib/screenplayFormats';
 import { exportScreenplayToPdf } from '../lib/scriptPdfExport';
-import type { Screenplay, ScreenplayPdfOptions } from '../types/screenplay';
+import {
+  computeScreenplayStats,
+  formatMinutes,
+  type Screenplay,
+  type ScreenplayPdfOptions,
+} from '../types/screenplay';
 import type { StoryboardFrame } from '../types/storyboard';
 
 interface ScriptPdfExportModalProps {
@@ -25,6 +30,7 @@ export const ScriptPdfExportModal: React.FC<ScriptPdfExportModalProps> = ({
     paperSize: 'letter',
     includeTitlePage: true,
     includeSceneNumbers: false,
+    includeSceneDurations: true,
     includePageNumbers: true,
     includeLinkedShotTags: false,
     autoContd: true,
@@ -36,6 +42,8 @@ export const ScriptPdfExportModal: React.FC<ScriptPdfExportModalProps> = ({
   const [exportedDone, setExportedDone] = useState(false);
 
   if (!isOpen) return null;
+
+  const stats = computeScreenplayStats(script.elements);
 
   const handleDownload = () => {
     setExporting(true);
@@ -77,7 +85,10 @@ export const ScriptPdfExportModal: React.FC<ScriptPdfExportModalProps> = ({
               <h2 className="font-headline text-lg leading-tight">Export Screenplay</h2>
               <p className="text-[11px] text-[var(--md-on-surface-variant)] tabular-nums">
                 {script.sceneCount} {script.sceneCount === 1 ? 'scene' : 'scenes'} ·{' '}
-                {script.pageCount} {script.pageCount === 1 ? 'page' : 'pages'} · ~{script.pageCount} min
+                {script.pageCount} {script.pageCount === 1 ? 'page' : 'pages'} ·{' '}
+                {stats.plannedSceneMinutes > 0
+                  ? formatMinutes(stats.plannedSceneMinutes)
+                  : `~${script.pageCount} min`}
               </p>
             </div>
           </div>
@@ -182,6 +193,11 @@ export const ScriptPdfExportModal: React.FC<ScriptPdfExportModalProps> = ({
                       key: 'autoContd',
                       label: "Automatic (CONT'D)",
                       desc: "Add (CONT'D) when the same character resumes speaking after action",
+                    },
+                    {
+                      key: 'includeSceneDurations',
+                      label: 'Scene Durations (min)',
+                      desc: 'Print each scene duration in minutes on the scene heading (uncheck to hide)',
                     },
                     {
                       key: 'includeSceneNumbers',

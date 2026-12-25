@@ -15,6 +15,7 @@ export interface ScreenplayElement {
   text: string;
   synopsis?: string;
   note?: string;
+  durationMin?: number;
 }
 
 export interface Screenplay {
@@ -44,6 +45,7 @@ export interface ScreenplaySceneSummary {
   previewText: string;
   synopsis: string;
   note: string;
+  durationMin?: number;
   pageNumber: number;
   elementIndex: number;
 }
@@ -52,6 +54,7 @@ export interface ScreenplayPdfOptions {
   paperSize: 'letter' | 'a4';
   includeTitlePage: boolean;
   includeSceneNumbers: boolean;
+  includeSceneDurations: boolean;
   includePageNumbers: boolean;
   includeLinkedShotTags: boolean;
   autoContd?: boolean;
@@ -78,7 +81,28 @@ export const SCREENPLAY_LIMITS = {
   ELEMENT_TEXT_MAX: 4000,
   SYNOPSIS_MAX: 400,
   NOTE_MAX: 1000,
+  MAX_SCENE_DURATION_MIN: 600,
 } as const;
+
+export function sanitizeSceneDurationMin(val: unknown): number | undefined {
+  if (typeof val !== 'number' || !Number.isFinite(val) || val <= 0) {
+    return undefined;
+  }
+  const clamped = Math.min(
+    SCREENPLAY_LIMITS.MAX_SCENE_DURATION_MIN,
+    Math.round(val * 100) / 100
+  );
+  return clamped > 0 ? clamped : undefined;
+}
+
+export function formatMinutes(minutes: number): string {
+  const safe = Math.max(0, Number.isFinite(minutes) ? minutes : 0);
+  const rounded = Math.round(safe * 100) / 100;
+  const text = Number.isInteger(rounded)
+    ? String(rounded)
+    : rounded.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  return `${text} min`;
+}
 
 export const SCREENPLAY_ELEMENT_META: {
   type: ScreenplayElementType;
@@ -167,6 +191,10 @@ export function sanitizeScreenplayElements(elements: ScreenplayElement[]): Scree
     if (typeof el.note === 'string' && el.note.trim()) {
       cleaned.note = el.note.slice(0, SCREENPLAY_LIMITS.NOTE_MAX);
     }
+    const cleanDuration = sanitizeSceneDurationMin(el.durationMin);
+    if (cleaned.type === 'scene_heading' && cleanDuration !== undefined) {
+      cleaned.durationMin = cleanDuration;
+    }
     return cleaned;
   });
 }
@@ -229,6 +257,7 @@ export function extractScreenplayScenes(elements: ScreenplayElement[]): Screenpl
         previewText: snippetParts.join(' '),
         synopsis: (el.synopsis || '').trim(),
         note: (el.note || '').trim(),
+        durationMin: sanitizeSceneDurationMin(el.durationMin),
         pageNumber,
         elementIndex: i,
       });
@@ -352,6 +381,8 @@ export interface LocationReportItem {
 export interface ScreenplayStats {
   pageCount: number;
   estimatedMinutes: number;
+  plannedSceneMinutes: number;
+  timedSceneCount: number;
   wordCount: number;
   dialogueWords: number;
   actionWords: number;
@@ -380,6 +411,8 @@ export function computeScreenplayStats(elements: ScreenplayElement[]): Screenpla
   let dialogueWords = 0;
   let actionWords = 0;
   let sceneCount = 0;
+  let plannedSceneMinutes = 0;
+  let timedSceneCount = 0;
   let intCount = 0;
   let extCount = 0;
   let intExtCount = 0;
@@ -399,6 +432,11 @@ export function computeScreenplayStats(elements: ScreenplayElement[]): Screenpla
 
     if (el.type === 'scene_heading') {
       sceneCount += 1;
+      const sceneDur = sanitizeSceneDurationMin(el.durationMin);
+      if (sceneDur !== undefined) {
+        plannedSceneMinutes += sceneDur;
+        timedSceneCount += 1;
+      }
       currentSceneId = el.id;
       currentSpeaker = '';
       const upper = trimmed.toUpperCase();
@@ -466,6 +504,8 @@ export function computeScreenplayStats(elements: ScreenplayElement[]): Screenpla
   return {
     pageCount,
     estimatedMinutes: pageCount,
+    plannedSceneMinutes: Math.round(plannedSceneMinutes * 100) / 100,
+    timedSceneCount,
     wordCount,
     dialogueWords,
     actionWords,
