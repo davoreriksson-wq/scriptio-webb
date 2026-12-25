@@ -1,0 +1,503 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing PII isolated strictly to the owning user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name shown in the studio UI."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Private email address (PII, owner-only access)."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional avatar URL from Google Auth."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "createdAt", "updatedAt"]
+    },
+    "Storyboard": {
+      "title": "Storyboard",
+      "description": "Collaborative storyboard project with bounded member access and production metadata.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique storyboard identifier matching document ID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Production or sequence headline title."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Logline or scene summary for the storyboard."
+        },
+        "director": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Director or lead storyboard artist name."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["16:9", "2.39:1", "4:3", "9:16", "1:1"],
+          "description": "Frame aspect ratio used in the canvas and PDF export."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Immutable UID of the storyboard owner."
+        },
+        "memberIds": {
+          "type": "array",
+          "description": "Bounded list (1 to 10) of collaborator UIDs authorized to access this storyboard."
+        },
+        "shareCode": {
+          "type": "string",
+          "maxLength": 12,
+          "pattern": "^(|[A-Z0-9]{6,12})$",
+          "description": "Active invite code for joining this storyboard, or empty string when sharing is disabled."
+        },
+        "lastJoinCode": {
+          "type": "string",
+          "maxLength": 12,
+          "pattern": "^(|[A-Z0-9]{6,12})$",
+          "description": "Invite code supplied during the most recent collaborator join action."
+        },
+        "frameCount": {
+          "type": "number",
+          "description": "Current number of frames in the storyboard (0 to 200)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed"],
+          "description": "Lifecycle status; completed is a terminal production lock."
+        },
+        "linkedScriptId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]{1,128})$",
+          "description": "Optional companion screenplay document ID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest modification."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "director",
+        "aspectRatio",
+        "ownerId",
+        "memberIds",
+        "shareCode",
+        "lastJoinCode",
+        "frameCount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Collaborator": {
+      "title": "Collaborator",
+      "description": "Non-PII collaborator membership record stored under a storyboard.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Collaborator UID matching document ID."
+        },
+        "boardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent storyboard ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Collaborator studio display name."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "editor"],
+          "description": "Role within the storyboard."
+        },
+        "accentColor": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Hex color associated with the collaborator."
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the collaborator joined."
+        }
+      },
+      "required": ["uid", "boardId", "displayName", "role", "accentColor", "joinedAt"]
+    },
+    "Invite": {
+      "title": "Invite",
+      "description": "Non-enumerable lookup code linking an invite token to a storyboard.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]{6,12}$",
+          "description": "Uppercase alphanumeric invite code matching document ID."
+        },
+        "boardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Target storyboard document ID."
+        },
+        "boardTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Title of the target storyboard."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID who generated the invite."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the invite was created."
+        }
+      },
+      "required": ["code", "boardId", "boardTitle", "ownerId", "createdAt"]
+    },
+    "StoryboardFrame": {
+      "title": "StoryboardFrame",
+      "description": "Individual storyboard shot containing compact vector sketch strokes and shot notes.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique frame identifier matching document ID."
+        },
+        "boardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Immutable parent storyboard ID."
+        },
+        "order": {
+          "type": "number",
+          "description": "Zero-based sequence index of the shot (0 to 500)."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Short scene or shot label."
+        },
+        "shotSize": {
+          "type": "string",
+          "enum": ["ECU", "CU", "MCU", "MS", "MLS", "WS", "EWS", "OTS", "POV", "Insert"],
+          "description": "Camera framing / shot scale."
+        },
+        "cameraAngle": {
+          "type": "string",
+          "enum": ["Eye Level", "Low Angle", "High Angle", "Dutch Tilt", "Birds Eye", "Worms Eye"],
+          "description": "Vertical camera angle."
+        },
+        "cameraMovement": {
+          "type": "string",
+          "enum": ["Static", "Pan", "Tilt", "Dolly In", "Dolly Out", "Tracking", "Handheld", "Crane", "Zoom"],
+          "description": "Camera motion during the shot."
+        },
+        "lens": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Focal length label (e.g., 35mm, 50mm)."
+        },
+        "durationSec": {
+          "type": "number",
+          "description": "Shot duration in seconds (0.5 to 600)."
+        },
+        "actionDescription": {
+          "type": "string",
+          "maxLength": 1200,
+          "description": "Visual blocking and action description."
+        },
+        "dialogue": {
+          "type": "string",
+          "maxLength": 800,
+          "description": "Spoken dialogue or voiceover for the shot."
+        },
+        "audioNotes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Sound effects, ambient track, or music cues."
+        },
+        "backgroundColor": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Paper/canvas background hex color."
+        },
+        "strokes": {
+          "type": "array",
+          "description": "Bounded list (0 to 120) of native vector stroke maps for the frame sketch."
+        },
+        "linkedScriptId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]{1,128})$",
+          "description": "Optional linked screenplay document ID."
+        },
+        "linkedSceneId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]{1,128})$",
+          "description": "Optional linked screenplay scene heading element ID."
+        },
+        "linkedSceneHeading": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Cached scene heading text for quick reference."
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Immutable UID of the user who created the frame."
+        },
+        "lastEditedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the collaborator who last modified this frame."
+        },
+        "lastEditedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the collaborator who last modified this frame."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp when the frame was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the frame was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "boardId",
+        "order",
+        "title",
+        "shotSize",
+        "cameraAngle",
+        "cameraMovement",
+        "lens",
+        "durationSec",
+        "actionDescription",
+        "dialogue",
+        "audioNotes",
+        "backgroundColor",
+        "strokes",
+        "authorId",
+        "lastEditedBy",
+        "lastEditedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Screenplay": {
+      "title": "Screenplay",
+      "description": "Industry-standard screenplay document with structured scene/action/character/dialogue elements and optional storyboard links.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique screenplay identifier matching document ID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Screenplay title."
+        },
+        "author": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Screenwriter name."
+        },
+        "logline": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Short story summary or logline."
+        },
+        "draftLabel": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Draft identifier such as First Draft or Shooting Script."
+        },
+        "contact": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional title page contact line."
+        },
+        "linkedBoardId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]{1,128})$",
+          "description": "Optional linked storyboard document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Immutable UID of the screenplay owner."
+        },
+        "memberIds": {
+          "type": "array",
+          "description": "Bounded list (1 to 10) of authorized member UIDs."
+        },
+        "elements": {
+          "type": "array",
+          "description": "Bounded list (0 to 4000) of native screenplay element maps."
+        },
+        "sceneCount": {
+          "type": "number",
+          "description": "Count of scene heading blocks (0 to 400)."
+        },
+        "pageCount": {
+          "type": "number",
+          "description": "Estimated screenplay page count (1 to 400)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed"],
+          "description": "Lifecycle status; completed is a terminal production lock."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest modification."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "author",
+        "logline",
+        "draftLabel",
+        "contact",
+        "linkedBoardId",
+        "ownerId",
+        "memberIds",
+        "elements",
+        "sceneCount",
+        "pageCount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles with PII strictly restricted to the owning user."
+    },
+    "/storyboards/{boardId}": {
+      "schema": { "$ref": "#/entities/Storyboard" },
+      "description": "Top-level collaborative storyboard documents."
+    },
+    "/storyboards/{boardId}/collaborators/{memberId}": {
+      "schema": { "$ref": "#/entities/Collaborator" },
+      "description": "Non-PII collaborator records synced atomically with parent storyboard memberIds."
+    },
+    "/storyboards/{boardId}/frames/{frameId}": {
+      "schema": { "$ref": "#/entities/StoryboardFrame" },
+      "description": "Ordered storyboard frames containing vector sketch strokes and shot descriptions."
+    },
+    "/invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/Invite" },
+      "description": "Non-enumerable invite code documents mapping share codes to storyboards."
+    },
+    "/screenplays/{scriptId}": {
+      "schema": { "$ref": "#/entities/Screenplay" },
+      "description": "Top-level screenplay documents with structured elements and storyboard cross-references."
+    }
+  }
+}

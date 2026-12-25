@@ -1,0 +1,519 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Phase 3: Hardened Global Primitives
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalId(id) {
+      return id is string && id.size() <= 128 && id.matches('^(|[a-zA-Z0-9_\\-]{1,128})$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 12 && code.matches('^[A-Z0-9]{6,12}$');
+    }
+
+    function isValidOptionalCode(code) {
+      return code is string && code.size() <= 12 && code.matches('^(|[A-Z0-9]{6,12})$');
+    }
+
+    function isValidHexColor(color) {
+      return color is string && color.size() == 7 && color.matches('^#[0-9A-Fa-f]{6}$');
+    }
+
+    function getBoard(boardId) {
+      return get(/databases/$(database)/documents/storyboards/$(boardId));
+    }
+
+    function boardExists(boardId) {
+      return exists(/databases/$(database)/documents/storyboards/$(boardId));
+    }
+
+    function isBoardMember(boardId) {
+      return isSignedIn() && boardExists(boardId) && request.auth.uid in getBoard(boardId).data.memberIds;
+    }
+
+    function isBoardOwner(boardId) {
+      return isSignedIn() && boardExists(boardId) && getBoard(boardId).data.ownerId == request.auth.uid;
+    }
+
+    function isBoardActive(boardId) {
+      return boardExists(boardId) && getBoard(boardId).data.status == 'active';
+    }
+
+    // =========================================================================
+    // Pillar 2: Entity Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() <= 160
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoryboard(data, boardId) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'director', 'aspectRatio',
+          'ownerId', 'memberIds', 'shareCode', 'lastJoinCode',
+          'frameCount', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'description', 'director', 'aspectRatio',
+          'ownerId', 'memberIds', 'shareCode', 'lastJoinCode',
+          'frameCount', 'status', 'linkedScriptId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == boardId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.description is string && data.description.size() <= 600
+        && data.director is string && data.director.size() <= 80
+        && data.aspectRatio in ['16:9', '2.39:1', '4:3', '9:16', '1:1']
+        && isValidId(data.ownerId)
+        && data.memberIds is list
+        && data.memberIds.size() >= 1 && data.memberIds.size() <= 10
+        && data.memberIds[0] is string
+        && data.ownerId in data.memberIds
+        && isValidOptionalCode(data.shareCode)
+        && isValidOptionalCode(data.lastJoinCode)
+        && data.frameCount is int && data.frameCount >= 0 && data.frameCount <= 200
+        && data.status in ['active', 'completed']
+        && (!('linkedScriptId' in data) || isValidOptionalId(data.linkedScriptId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCollaborator(data, boardId, memberId) {
+      return data.keys().hasAll(['uid', 'boardId', 'displayName', 'role', 'accentColor', 'joinedAt'])
+        && data.keys().hasOnly(['uid', 'boardId', 'displayName', 'role', 'accentColor', 'joinedAt'])
+        && isValidId(data.uid)
+        && data.uid == memberId
+        && isValidId(data.boardId)
+        && data.boardId == boardId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role in ['owner', 'editor']
+        && isValidHexColor(data.accentColor)
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidInvite(data, inviteCode) {
+      return data.keys().hasAll(['code', 'boardId', 'boardTitle', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['code', 'boardId', 'boardTitle', 'ownerId', 'createdAt'])
+        && isValidInviteCode(data.code)
+        && data.code == inviteCode
+        && isValidId(data.boardId)
+        && data.boardTitle is string && data.boardTitle.size() >= 1 && data.boardTitle.size() <= 120
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFrame(data, boardId, frameId) {
+      return data.keys().hasAll([
+          'id', 'boardId', 'order', 'title', 'shotSize', 'cameraAngle',
+          'cameraMovement', 'lens', 'durationSec', 'actionDescription',
+          'dialogue', 'audioNotes', 'backgroundColor', 'strokes',
+          'authorId', 'lastEditedBy', 'lastEditedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'boardId', 'order', 'title', 'shotSize', 'cameraAngle',
+          'cameraMovement', 'lens', 'durationSec', 'actionDescription',
+          'dialogue', 'audioNotes', 'backgroundColor', 'strokes',
+          'linkedScriptId', 'linkedSceneId', 'linkedSceneHeading',
+          'authorId', 'lastEditedBy', 'lastEditedByName', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == frameId
+        && isValidId(data.boardId)
+        && data.boardId == boardId
+        && data.order is int && data.order >= 0 && data.order <= 500
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.shotSize in ['ECU', 'CU', 'MCU', 'MS', 'MLS', 'WS', 'EWS', 'OTS', 'POV', 'Insert']
+        && data.cameraAngle in ['Eye Level', 'Low Angle', 'High Angle', 'Dutch Tilt', 'Birds Eye', 'Worms Eye']
+        && data.cameraMovement in ['Static', 'Pan', 'Tilt', 'Dolly In', 'Dolly Out', 'Tracking', 'Handheld', 'Crane', 'Zoom']
+        && data.lens is string && data.lens.size() <= 24
+        && (data.durationSec is number) && data.durationSec >= 0.5 && data.durationSec <= 600
+        && data.actionDescription is string && data.actionDescription.size() <= 1200
+        && data.dialogue is string && data.dialogue.size() <= 800
+        && data.audioNotes is string && data.audioNotes.size() <= 500
+        && isValidHexColor(data.backgroundColor)
+        && data.strokes is list && data.strokes.size() <= 120
+        && (data.strokes.size() == 0 || data.strokes[0] is map)
+        && (!('linkedScriptId' in data) || isValidOptionalId(data.linkedScriptId))
+        && (!('linkedSceneId' in data) || isValidOptionalId(data.linkedSceneId))
+        && (!('linkedSceneHeading' in data) || (data.linkedSceneHeading is string && data.linkedSceneHeading.size() <= 160))
+        && isValidId(data.authorId)
+        && isValidId(data.lastEditedBy)
+        && data.lastEditedBy == request.auth.uid
+        && data.lastEditedByName is string && data.lastEditedByName.size() >= 1 && data.lastEditedByName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScreenplay(data, scriptId) {
+      return data.keys().hasAll([
+          'id', 'title', 'author', 'logline', 'draftLabel', 'contact',
+          'linkedBoardId', 'ownerId', 'memberIds', 'elements',
+          'sceneCount', 'pageCount', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'author', 'logline', 'draftLabel', 'contact',
+          'linkedBoardId', 'ownerId', 'memberIds', 'elements',
+          'sceneCount', 'pageCount', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == scriptId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.author is string && data.author.size() <= 80
+        && data.logline is string && data.logline.size() <= 600
+        && data.draftLabel is string && data.draftLabel.size() <= 40
+        && data.contact is string && data.contact.size() <= 200
+        && isValidOptionalId(data.linkedBoardId)
+        && isValidId(data.ownerId)
+        && data.memberIds is list
+        && data.memberIds.size() >= 1 && data.memberIds.size() <= 10
+        && data.memberIds[0] is string
+        && data.ownerId in data.memberIds
+        && data.elements is list && data.elements.size() <= 4000
+        && (data.elements.size() == 0 || data.elements[0] is map)
+        && data.sceneCount is int && data.sceneCount >= 0 && data.sceneCount <= 400
+        && data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 400
+        && data.status in ['active', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection 1: /users/{userId} (PII Strictly Isolated to Owner)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && request.auth.uid == userId
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // =========================================================================
+    // Collection 2: /invites/{inviteCode} (Non-Enumerable Invite Lookup)
+    // =========================================================================
+    match /invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidInviteCode(inviteCode);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidInviteCode(inviteCode)
+        && isValidInvite(incoming(), inviteCode)
+        && incoming().createdAt == request.time
+        && isBoardOwner(incoming().boardId)
+        && isBoardActive(incoming().boardId);
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidInviteCode(inviteCode)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // =========================================================================
+    // Collection 3: /storyboards/{boardId}
+    // =========================================================================
+    match /storyboards/{boardId} {
+      allow get: if isSignedIn()
+        && isValidId(boardId)
+        && request.auth.uid in existing().memberIds;
+
+      allow list: if isSignedIn()
+        && request.auth.uid in existing().memberIds;
+
+      allow create: if isVerifiedUser()
+        && isValidId(boardId)
+        && isValidStoryboard(incoming(), boardId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().memberIds.size() == 1
+        && incoming().memberIds[0] == request.auth.uid
+        && incoming().shareCode == ''
+        && incoming().lastJoinCode == ''
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/storyboards/$(boardId)/collaborators/$(request.auth.uid));
+
+      allow update: if isVerifiedUser()
+        && isValidId(boardId)
+        && isValidStoryboard(incoming(), boardId)
+        && existing().status == 'active'
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1 (Tier 1 - Owner): Edit storyboard metadata, script link, frameCount, shareCode, or lock
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'director', 'aspectRatio', 'shareCode',
+              'frameCount', 'status', 'linkedScriptId', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2 (Tier 1 - Owner): Remove a collaborator from memberIds
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'updatedAt'])
+            && incoming().memberIds.size() < existing().memberIds.size()
+            && existing().memberIds.hasAll(incoming().memberIds)
+          )
+          ||
+          // Action 3 (Tier 2 - Existing Member): Update frameCount or linkedScriptId
+          (
+            request.auth.uid in existing().memberIds
+            && incoming().diff(existing()).affectedKeys().hasOnly(['frameCount', 'linkedScriptId', 'updatedAt'])
+          )
+          ||
+          // Action 4 (Tier 2 - Existing Non-Owner Member): Leave storyboard voluntarily
+          (
+            request.auth.uid in existing().memberIds
+            && existing().ownerId != request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'updatedAt'])
+            && !(request.auth.uid in incoming().memberIds)
+            && incoming().memberIds.size() == existing().memberIds.size() - 1
+            && existing().memberIds.hasAll(incoming().memberIds)
+          )
+          ||
+          // Action 5 (Invite Join): Verified user joins via active shareCode bound to this exact boardId
+          (
+            !(request.auth.uid in existing().memberIds)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'lastJoinCode', 'updatedAt'])
+            && isValidInviteCode(existing().shareCode)
+            && incoming().lastJoinCode == existing().shareCode
+            && exists(/databases/$(database)/documents/invites/$(incoming().lastJoinCode))
+            && get(/databases/$(database)/documents/invites/$(incoming().lastJoinCode)).data.boardId == boardId
+            && request.auth.uid in incoming().memberIds
+            && incoming().memberIds.size() == existing().memberIds.size() + 1
+            && incoming().memberIds.hasAll(existing().memberIds)
+            && existsAfter(/databases/$(database)/documents/storyboards/$(boardId)/collaborators/$(request.auth.uid))
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(boardId)
+        && existing().ownerId == request.auth.uid;
+
+      // Subcollection 3a: /storyboards/{boardId}/collaborators/{memberId}
+      match /collaborators/{memberId} {
+        allow get: if isSignedIn()
+          && isValidId(boardId)
+          && isValidId(memberId)
+          && isBoardMember(boardId);
+
+        allow list: if isSignedIn()
+          && isValidId(boardId)
+          && isBoardMember(boardId);
+
+        allow create: if isVerifiedUser()
+          && isValidId(boardId)
+          && isValidId(memberId)
+          && isValidCollaborator(incoming(), boardId, memberId)
+          && memberId == request.auth.uid
+          && incoming().joinedAt == request.time
+          && existsAfter(/databases/$(database)/documents/storyboards/$(boardId))
+          && request.auth.uid in getAfter(/databases/$(database)/documents/storyboards/$(boardId)).data.memberIds
+          && (
+            (incoming().role == 'owner' && getAfter(/databases/$(database)/documents/storyboards/$(boardId)).data.ownerId == request.auth.uid)
+            ||
+            (incoming().role == 'editor' && getAfter(/databases/$(database)/documents/storyboards/$(boardId)).data.ownerId != request.auth.uid)
+          );
+
+        allow update: if isVerifiedUser()
+          && isValidId(boardId)
+          && isValidId(memberId)
+          && isValidCollaborator(incoming(), boardId, memberId)
+          && memberId == request.auth.uid
+          && isBoardMember(boardId)
+          && isBoardActive(boardId)
+          && incoming().uid == existing().uid
+          && incoming().boardId == existing().boardId
+          && incoming().role == existing().role
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'accentColor']);
+
+        allow delete: if isVerifiedUser()
+          && isValidId(boardId)
+          && isValidId(memberId)
+          && (
+            (isBoardOwner(boardId) && memberId != request.auth.uid)
+            ||
+            (memberId == request.auth.uid && isBoardMember(boardId) && !isBoardOwner(boardId))
+            ||
+            (isBoardOwner(boardId) && !existsAfter(/databases/$(database)/documents/storyboards/$(boardId)))
+          );
+      }
+
+      // Subcollection 3b: /storyboards/{boardId}/frames/{frameId}
+      match /frames/{frameId} {
+        allow get: if isSignedIn()
+          && isValidId(boardId)
+          && isValidId(frameId)
+          && isBoardMember(boardId);
+
+        allow list: if isSignedIn()
+          && isValidId(boardId)
+          && isBoardMember(boardId);
+
+        allow create: if isVerifiedUser()
+          && isValidId(boardId)
+          && isValidId(frameId)
+          && isValidFrame(incoming(), boardId, frameId)
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            (isBoardMember(boardId) && isBoardActive(boardId))
+            ||
+            (
+              existsAfter(/databases/$(database)/documents/storyboards/$(boardId))
+              && getAfter(/databases/$(database)/documents/storyboards/$(boardId)).data.ownerId == request.auth.uid
+              && getAfter(/databases/$(database)/documents/storyboards/$(boardId)).data.status == 'active'
+            )
+          );
+
+        allow update: if isVerifiedUser()
+          && isValidId(boardId)
+          && isValidId(frameId)
+          && isValidFrame(incoming(), boardId, frameId)
+          && isBoardMember(boardId)
+          && isBoardActive(boardId)
+          && incoming().id == existing().id
+          && incoming().boardId == existing().boardId
+          && incoming().authorId == existing().authorId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action 1: Edit sketch, shot descriptions, camera specs, and script scene link
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'shotSize', 'cameraAngle', 'cameraMovement', 'lens',
+              'durationSec', 'actionDescription', 'dialogue', 'audioNotes',
+              'backgroundColor', 'strokes', 'linkedScriptId', 'linkedSceneId',
+              'linkedSceneHeading', 'lastEditedBy', 'lastEditedByName', 'updatedAt'
+            ])
+            ||
+            // Action 2: Reorder frame in storyboard sequence
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'order', 'lastEditedBy', 'lastEditedByName', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(boardId)
+          && isValidId(frameId)
+          && (
+            (isBoardMember(boardId) && isBoardActive(boardId))
+            ||
+            (isBoardOwner(boardId) && !existsAfter(/databases/$(database)/documents/storyboards/$(boardId)))
+          );
+      }
+    }
+
+    // =========================================================================
+    // Collection 4: /screenplays/{scriptId}
+    // =========================================================================
+    match /screenplays/{scriptId} {
+      allow get: if isSignedIn()
+        && isValidId(scriptId)
+        && request.auth.uid in existing().memberIds;
+
+      allow list: if isSignedIn()
+        && request.auth.uid in existing().memberIds;
+
+      allow create: if isVerifiedUser()
+        && isValidId(scriptId)
+        && isValidScreenplay(incoming(), scriptId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().memberIds.size() == 1
+        && incoming().memberIds[0] == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(scriptId)
+        && isValidScreenplay(incoming(), scriptId)
+        && existing().status == 'active'
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1 (Owner): Edit screenplay content, metadata, linkedBoardId, or lock as completed
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'author', 'logline', 'draftLabel', 'contact',
+              'linkedBoardId', 'elements', 'sceneCount', 'pageCount',
+              'status', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2 (Member): Edit screenplay elements, sceneCount, pageCount, or linkedBoardId
+          (
+            request.auth.uid in existing().memberIds
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'elements', 'sceneCount', 'pageCount', 'linkedBoardId', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(scriptId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

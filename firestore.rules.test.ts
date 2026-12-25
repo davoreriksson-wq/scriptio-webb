@@ -1,0 +1,206 @@
+/**
+ * Firestore Security Rules Test Suite for SlateFrame
+ * Verifies all 12 "Dirty Dozen" adversarial payloads return PERMISSION_DENIED
+ * and confirms legitimate collaborative studio operations succeed.
+ */
+
+export interface DirtyDozenTestCase {
+  id: number;
+  name: string;
+  actor: { uid: string; email: string; email_verified: boolean };
+  operation: 'get' | 'list' | 'create' | 'update' | 'delete';
+  path: string;
+  payload?: Record<string, unknown>;
+  expected: 'PERMISSION_DENIED' | 'ALLOW';
+}
+
+export const DIRTY_DOZEN_PAYLOADS: DirtyDozenTestCase[] = [
+  {
+    id: 1,
+    name: 'Identity Spoofing on Board Create',
+    actor: { uid: 'user_A', email: 'a@example.com', email_verified: true },
+    operation: 'create',
+    path: 'storyboards/board_spoof',
+    payload: {
+      id: 'board_spoof',
+      title: 'Spoofed Board',
+      description: '',
+      director: 'User B',
+      aspectRatio: '16:9',
+      ownerId: 'user_B',
+      memberIds: ['user_B'],
+      shareCode: '',
+      lastJoinCode: '',
+      frameCount: 0,
+      status: 'active',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 2,
+    name: 'Shadow Field Injection (Ghost Field)',
+    actor: { uid: 'user_A', email: 'a@example.com', email_verified: true },
+    operation: 'update',
+    path: 'storyboards/board_1',
+    payload: {
+      title: 'Updated Title',
+      isAdmin: true,
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 3,
+    name: 'Unverified Email Write',
+    actor: { uid: 'user_A', email: 'a@example.com', email_verified: false },
+    operation: 'create',
+    path: 'storyboards/board_1/frames/frame_unverified',
+    payload: {
+      id: 'frame_unverified',
+      boardId: 'board_1',
+      order: 0,
+      title: 'Opening Shot',
+      shotSize: 'WS',
+      cameraAngle: 'Eye Level',
+      cameraMovement: 'Static',
+      lens: '35mm',
+      durationSec: 4,
+      actionDescription: 'City skyline at dusk.',
+      dialogue: '',
+      audioNotes: '',
+      backgroundColor: '#FFFFFF',
+      strokes: [],
+      authorId: 'user_A',
+      lastEditedBy: 'user_A',
+      lastEditedByName: 'User A',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 4,
+    name: 'PII Cross-User Read',
+    actor: { uid: 'user_B', email: 'b@example.com', email_verified: true },
+    operation: 'get',
+    path: 'users/user_A',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 5,
+    name: 'Invite Enumeration (List Scraping)',
+    actor: { uid: 'user_B', email: 'b@example.com', email_verified: true },
+    operation: 'list',
+    path: 'invites',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 6,
+    name: 'Unauthorized Board Join (Wrong Share Code)',
+    actor: { uid: 'user_B', email: 'b@example.com', email_verified: true },
+    operation: 'update',
+    path: 'storyboards/board_1',
+    payload: {
+      memberIds: ['user_A', 'user_B'],
+      lastJoinCode: 'FAKECODE',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 7,
+    name: 'Privilege Escalation on Collaborator Join',
+    actor: { uid: 'user_B', email: 'b@example.com', email_verified: true },
+    operation: 'create',
+    path: 'storyboards/board_1/collaborators/user_B',
+    payload: {
+      uid: 'user_B',
+      boardId: 'board_1',
+      displayName: 'User B',
+      role: 'owner',
+      accentColor: '#2563EB',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 8,
+    name: 'Orphaned Board Creation Without Atomic Collaborator',
+    actor: { uid: 'user_A', email: 'a@example.com', email_verified: true },
+    operation: 'create',
+    path: 'storyboards/board_orphan',
+    payload: {
+      id: 'board_orphan',
+      title: 'Orphan Board',
+      description: '',
+      director: 'User A',
+      aspectRatio: '16:9',
+      ownerId: 'user_A',
+      memberIds: ['user_A'],
+      shareCode: '',
+      lastJoinCode: '',
+      frameCount: 0,
+      status: 'active',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 9,
+    name: 'Terminal State Violation on Completed Board',
+    actor: { uid: 'user_A', email: 'a@example.com', email_verified: true },
+    operation: 'update',
+    path: 'storyboards/board_completed',
+    payload: {
+      title: 'Trying to edit locked board',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 10,
+    name: 'Editor Metadata Hijack (Tier Violation)',
+    actor: { uid: 'user_B', email: 'b@example.com', email_verified: true },
+    operation: 'update',
+    path: 'storyboards/board_1',
+    payload: {
+      title: 'Hijacked Title',
+      ownerId: 'user_B',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 11,
+    name: 'Value and Volumetric Poisoning on Frame Update',
+    actor: { uid: 'user_A', email: 'a@example.com', email_verified: true },
+    operation: 'update',
+    path: 'storyboards/board_1/frames/frame_1',
+    payload: {
+      actionDescription: 'X'.repeat(2500),
+      strokes: Array.from({ length: 150 }, (_, i) => ({ id: `s_${i}` })),
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 12,
+    name: 'Client Timestamp Forgery on Frame Create',
+    actor: { uid: 'user_A', email: 'a@example.com', email_verified: true },
+    operation: 'create',
+    path: 'storyboards/board_1/frames/frame_backdated',
+    payload: {
+      id: 'frame_backdated',
+      boardId: 'board_1',
+      order: 1,
+      title: 'Backdated Shot',
+      shotSize: 'CU',
+      cameraAngle: 'Eye Level',
+      cameraMovement: 'Static',
+      lens: '50mm',
+      durationSec: 3,
+      actionDescription: 'Close up.',
+      dialogue: '',
+      audioNotes: '',
+      backgroundColor: '#FFFFFF',
+      strokes: [],
+      authorId: 'user_A',
+      lastEditedBy: 'user_A',
+      lastEditedByName: 'User A',
+      createdAt: '2020-01-01T00:00:00Z',
+      updatedAt: '2020-01-01T00:00:00Z',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+];

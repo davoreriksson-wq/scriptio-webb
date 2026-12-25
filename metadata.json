@@ -1,0 +1,6 @@
+{
+  "name": "Scriptio: Screenplay & Storyboard",
+  "description": "Screenplay and storyboard studio for writing standard scripts, sketching camera shots, cloud sync, offline editing, and exporting production PDFs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

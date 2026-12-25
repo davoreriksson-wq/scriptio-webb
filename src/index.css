@@ -1,0 +1,334 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-ui: "Cuisine", "Cousine", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-headline: "Roboto Black", "Roboto", system-ui, -apple-system, sans-serif;
+  --font-screenplay: "Courier Prime", "Courier New", Courier, ui-monospace, monospace;
+  --font-brand: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.font-brand {
+  font-family: var(--font-brand);
+  font-weight: 500;
+}
+
+.font-screenplay,
+.font-screenplay textarea,
+.font-screenplay input {
+  font-family: var(--font-screenplay);
+}
+
+/* ============================================================================
+   Material Design 3 (Material You) Dynamic Tonal Palettes — Light & Dark
+   ============================================================================ */
+
+/* Default Seed: Pixel Blue (Android Material You Dynamic Blue) */
+:root,
+:root[data-m3-seed="pixel-blue"] {
+  --md-surface: #F8F9FD;
+  --md-surface-container-low: #F1F4FA;
+  --md-surface-container: #EAEFF8;
+  --md-surface-container-high: #E2E8F4;
+  --md-surface-card: #FFFFFF;
+  --md-on-surface: #181C22;
+  --md-on-surface-variant: #444B58;
+  --md-outline: #737B8A;
+  --md-outline-variant: #D3DAE6;
+
+  --md-primary: #1B5EBA;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: #D6E3FF;
+  --md-on-primary-container: #001B3E;
+  --md-secondary-container: #DCE3F2;
+  --md-on-secondary-container: #152238;
+  --md-fab-bg: #D6E3FF;
+  --md-fab-fg: #001B3E;
+}
+
+.dark,
+.dark[data-m3-seed="pixel-blue"] {
+  --md-surface: #111318;
+  --md-surface-container-low: #181B22;
+  --md-surface-container: #1E222B;
+  --md-surface-container-high: #262B36;
+  --md-surface-card: #1A1E26;
+  --md-on-surface: #E4E7F0;
+  --md-on-surface-variant: #A7B0C0;
+  --md-outline: #778091;
+  --md-outline-variant: #2E3442;
+
+  --md-primary: #A9C7FF;
+  --md-on-primary: #003063;
+  --md-primary-container: #00468C;
+  --md-on-primary-container: #D6E3FF;
+  --md-secondary-container: #2B364B;
+  --md-on-secondary-container: #D7E2F9;
+  --md-fab-bg: #00468C;
+  --md-fab-fg: #D6E3FF;
+}
+
+/* Seed 2: Studio Crimson (Director's Slate Red) */
+:root[data-m3-seed="crimson"] {
+  --md-surface: #FDF8F7;
+  --md-surface-container-low: #F7EFEE;
+  --md-surface-container: #F2E7E5;
+  --md-surface-container-high: #ECDDDA;
+  --md-surface-card: #FFFFFF;
+  --md-on-surface: #211A19;
+  --md-on-surface-variant: #534341;
+  --md-outline: #857370;
+  --md-outline-variant: #DECAC7;
+
+  --md-primary: #B83220;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: #FFDAD4;
+  --md-on-primary-container: #3E0500;
+  --md-secondary-container: #F6DDD8;
+  --md-on-secondary-container: #2C1512;
+  --md-fab-bg: #FFDAD4;
+  --md-fab-fg: #3E0500;
+}
+
+.dark[data-m3-seed="crimson"] {
+  --md-surface: #171211;
+  --md-surface-container-low: #1F1918;
+  --md-surface-container: #261F1E;
+  --md-surface-container-high: #302826;
+  --md-surface-card: #211B1A;
+  --md-on-surface: #F1DFDC;
+  --md-on-surface-variant: #C9B4B0;
+  --md-outline: #9A8581;
+  --md-outline-variant: #443735;
+
+  --md-primary: #FFB4A8;
+  --md-on-primary: #630F04;
+  --md-primary-container: #8F2011;
+  --md-on-primary-container: #FFDAD4;
+  --md-secondary-container: #492E2A;
+  --md-on-secondary-container: #FBDAD5;
+  --md-fab-bg: #8F2011;
+  --md-fab-fg: #FFDAD4;
+}
+
+/* Seed 3: Android Sage (Botanical M3 Green) */
+:root[data-m3-seed="sage"] {
+  --md-surface: #F7FAF6;
+  --md-surface-container-low: #EFF4EE;
+  --md-surface-container: #E7EFE6;
+  --md-surface-container-high: #DFE8DE;
+  --md-surface-card: #FFFFFF;
+  --md-on-surface: #181D18;
+  --md-on-surface-variant: #424C42;
+  --md-outline: #717C70;
+  --md-outline-variant: #C9D5C8;
+
+  --md-primary: #2B6B46;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: #B9F0CA;
+  --md-on-primary-container: #002110;
+  --md-secondary-container: #D5E8D8;
+  --md-on-secondary-container: #112015;
+  --md-fab-bg: #B9F0CA;
+  --md-fab-fg: #002110;
+}
+
+.dark[data-m3-seed="sage"] {
+  --md-surface: #101511;
+  --md-surface-container-low: #171D18;
+  --md-surface-container: #1D241E;
+  --md-surface-container-high: #262E27;
+  --md-surface-card: #19201A;
+  --md-on-surface: #E1E8E0;
+  --md-on-surface-variant: #A8B7A8;
+  --md-outline: #788878;
+  --md-outline-variant: #313C32;
+
+  --md-primary: #93D8AA;
+  --md-on-primary: #00391D;
+  --md-primary-container: #0F5230;
+  --md-on-primary-container: #B9F0CA;
+  --md-secondary-container: #2B3E30;
+  --md-on-secondary-container: #D1E9D5;
+  --md-fab-bg: #0F5230;
+  --md-fab-fg: #B9F0CA;
+}
+
+/* Seed 4: Cinema Ochre (Warm Amber M3) */
+:root[data-m3-seed="ochre"] {
+  --md-surface: #FCF9F3;
+  --md-surface-container-low: #F5F0E6;
+  --md-surface-container: #EFE9DC;
+  --md-surface-container-high: #E8E0D1;
+  --md-surface-card: #FFFFFF;
+  --md-on-surface: #1F1B14;
+  --md-on-surface-variant: #4F4738;
+  --md-outline: #807664;
+  --md-outline-variant: #D8CEBC;
+
+  --md-primary: #8C5A00;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: #FFDEA8;
+  --md-on-primary-container: #2D1A00;
+  --md-secondary-container: #F2E2C6;
+  --md-on-secondary-container: #271C0B;
+  --md-fab-bg: #FFDEA8;
+  --md-fab-fg: #2D1A00;
+}
+
+.dark[data-m3-seed="ochre"] {
+  --md-surface: #16130E;
+  --md-surface-container-low: #1E1A14;
+  --md-surface-container: #252019;
+  --md-surface-container-high: #2F2921;
+  --md-surface-card: #201C16;
+  --md-on-surface: #ECE4D8;
+  --md-on-surface-variant: #C2B7A4;
+  --md-outline: #8F8574;
+  --md-outline-variant: #40382C;
+
+  --md-primary: #F5BF65;
+  --md-on-primary: #492C00;
+  --md-primary-container: #694100;
+  --md-on-primary-container: #FFDEA8;
+  --md-secondary-container: #453924;
+  --md-on-secondary-container: #F2E1C5;
+  --md-fab-bg: #694100;
+  --md-fab-fg: #FFDEA8;
+}
+
+/* Seed 5: Material Indigo */
+:root[data-m3-seed="indigo"] {
+  --md-surface: #FAF8FD;
+  --md-surface-container-low: #F3F0FA;
+  --md-surface-container: #ECE8F6;
+  --md-surface-container-high: #E4DFF0;
+  --md-surface-card: #FFFFFF;
+  --md-on-surface: #1B1A22;
+  --md-on-surface-variant: #484655;
+  --md-outline: #797587;
+  --md-outline-variant: #D5CFE2;
+
+  --md-primary: #5147B8;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: #E3DFFF;
+  --md-on-primary-container: #120066;
+  --md-secondary-container: #E1DDF4;
+  --md-on-secondary-container: #1B1830;
+  --md-fab-bg: #E3DFFF;
+  --md-fab-fg: #120066;
+}
+
+.dark[data-m3-seed="indigo"] {
+  --md-surface: #131219;
+  --md-surface-container-low: #1A1922;
+  --md-surface-container: #21202B;
+  --md-surface-container-high: #2A2836;
+  --md-surface-card: #1D1C26;
+  --md-on-surface: #E7E4F1;
+  --md-on-surface-variant: #B4AFC4;
+  --md-outline: #827D93;
+  --md-outline-variant: #373446;
+
+  --md-primary: #C4BFFF;
+  --md-on-primary: #221484;
+  --md-primary-container: #392F9D;
+  --md-on-primary-container: #E3DFFF;
+  --md-secondary-container: #34304B;
+  --md-on-secondary-container: #E1DDF5;
+  --md-fab-bg: #392F9D;
+  --md-fab-fg: #E3DFFF;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-ui);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: var(--font-ui);
+    background-color: var(--md-surface);
+    color: var(--md-on-surface);
+    line-height: 1.55;
+    overscroll-behavior-y: none;
+    transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .dark body {
+    letter-spacing: 0.01em;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-headline {
+    font-family: var(--font-headline);
+    font-weight: 900;
+    line-height: 1.38;
+    text-wrap: balance;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font-family: var(--font-ui);
+  }
+}
+
+/* Material 3 State Layer & Elevation Helpers */
+.m3-elevated-card {
+  background-color: var(--md-surface-card);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.dark .m3-elevated-card {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
+}
+
+.m3-fab {
+  background-color: var(--md-fab-bg);
+  color: var(--md-fab-fg);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0, 0, 0, 0.1);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.m3-fab:hover {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22), 0 2px 4px rgba(0, 0, 0, 0.12);
+}
+
+.m3-fab:active {
+  transform: scale(0.96);
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Touch drawing canvas lock */
+.touch-canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
