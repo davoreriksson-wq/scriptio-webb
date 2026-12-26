@@ -18,7 +18,7 @@ export default defineConfig(() => {
           name: 'Scriptio',
           short_name: 'Scriptio',
           description: 'Screenplay and storyboard studio for writing standard scripts, sketching camera shots, cloud sync, offline editing, and exporting production PDFs.',
-          theme_color: '#FFFFFF',
+          theme_color: '#0F161D',
           background_color: '#1F1D35',
           display: 'standalone',
           orientation: 'any',

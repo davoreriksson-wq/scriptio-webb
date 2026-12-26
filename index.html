@@ -18,8 +18,8 @@
     <meta name="twitter:card" content="summary_large_image" />
 
     <!-- Android & iOS PWA Meta Tags -->
-    <meta name="theme-color" content="#121316" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#FAF9FC" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0F161D" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F5FAFD" media="(prefers-color-scheme: light)" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -40,12 +40,16 @@
     <script>
       (function () {
         try {
-          var pref = localStorage.getItem('slateframe_theme_pref') || localStorage.getItem('slateframe_theme') || 'system';
+          var pref =
+            localStorage.getItem('scriptio_theme_pref') ||
+            localStorage.getItem('slateframe_theme_pref') ||
+            localStorage.getItem('slateframe_theme') ||
+            'system';
           var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var isDark = pref === 'dark' || (pref === 'system' && prefersDark);
           document.documentElement.classList.toggle('dark', isDark);
 
-          var seed = localStorage.getItem('slateframe_m3_seed') || 'pixel-blue';
+          var seed = localStorage.getItem('scriptio_m3_seed') || 'scriptio';
           document.documentElement.setAttribute('data-m3-seed', seed);
         } catch (e) {}
       })();

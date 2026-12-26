@@ -1558,7 +1558,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => onOpenBoardFrame(linkedBoard.id)}
-              className="hidden sm:inline-flex min-h-[34px] items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-bold hover:opacity-90 transition-opacity shrink-0"
+              className="hidden sm:inline-flex min-h-[34px] items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)] text-xs font-bold hover:opacity-90 transition-opacity shrink-0"
             >
               <Clapperboard className="w-3.5 h-3.5" />
               <span className="hidden xl:inline max-w-[140px] truncate">{linkedBoard.title}</span>

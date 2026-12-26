@@ -4,7 +4,9 @@ import {
   Clapperboard,
   Cloud,
   FileText,
+  Moon,
   Settings,
+  Sun,
   Upload,
 } from 'lucide-react';
 import { BoardLibrary } from './components/BoardLibrary';
@@ -110,7 +112,7 @@ function getFriendlySyncError(err: unknown): string {
 }
 
 function StudioApp() {
-  const { theme, preference, setPreference, seed, setSeed } = useTheme();
+  const { theme, preference, setPreference, toggleTheme, seed, setSeed } = useTheme();
 
   // Auth state
   const [user, setUser] = useState<User | null>(null);
@@ -1605,6 +1607,20 @@ function StudioApp() {
                     <span>{authBusy ? 'Signing in...' : 'Sign in'}</span>
                   </button>
                 ))}
+
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="min-h-[40px] min-w-[40px] rounded-full bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container-high)] inline-flex items-center justify-center transition-colors shrink-0"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="w-4 h-4 text-[var(--md-primary)]" />
+                ) : (
+                  <Moon className="w-4 h-4 text-[var(--md-secondary)]" />
+                )}
+              </button>
 
               <button
                 type="button"

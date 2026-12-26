@@ -194,14 +194,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <span className="block text-[11px] text-[var(--md-on-surface-variant)]">
               Material You Color
             </span>
-            <div className="flex items-center gap-3" role="group" aria-label="Dynamic color theme">
+            <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Dynamic color theme">
               {MATERIAL_SEEDS.map((s) => {
                 const selected = materialSeed === s.id;
                 const bg = theme === 'dark' ? s.swatchDark : s.swatchLight;
+                const useDarkCheck = theme === 'dark' || Boolean(s.darkCheckOnLight);
                 return (
                   <button
                     key={s.id}
@@ -212,21 +213,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onClick={() => onChangeMaterialSeed(s.id)}
                     className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform active:scale-95 ${
                       selected
-                        ? 'scale-105 shadow-md'
-                        : 'opacity-80 hover:opacity-100'
+                        ? 'scale-105 shadow-md ring-2 ring-[var(--md-outline)] ring-offset-2 ring-offset-[var(--md-surface-container-low)]'
+                        : 'opacity-85 hover:opacity-100'
                     }`}
                     style={{ backgroundColor: bg }}
                   >
                     {selected && (
                       <Check
                         className={`w-4 h-4 ${
-                          theme === 'dark' ? 'text-[#111318]' : 'text-white'
+                          useDarkCheck ? 'text-[#001F29]' : 'text-white'
                         }`}
                       />
                     )}
                   </button>
                 );
               })}
+            </div>
+            <div className="grid grid-cols-3 gap-2 pt-1 text-[10px] font-bold">
+              <div className="px-2.5 py-1.5 rounded-xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] truncate">
+                Primary
+              </div>
+              <div className="px-2.5 py-1.5 rounded-xl bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] truncate">
+                Secondary
+              </div>
+              <div className="px-2.5 py-1.5 rounded-xl bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)] truncate">
+                Tertiary
+              </div>
             </div>
           </div>
         </section>

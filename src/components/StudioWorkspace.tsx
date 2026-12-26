@@ -559,7 +559,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => onOpenScriptScene(linkedScript.id)}
-              className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-bold hover:opacity-90 transition-opacity shrink-0"
+              className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)] text-xs font-bold hover:opacity-90 transition-opacity shrink-0"
             >
               <FileText className="w-3.5 h-3.5" />
               <span className="hidden md:inline max-w-[130px] truncate">{linkedScript.title}</span>
