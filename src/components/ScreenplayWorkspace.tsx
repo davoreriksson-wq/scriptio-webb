@@ -14,11 +14,13 @@ import {
   ChevronsUpDown,
   Clapperboard,
   Clock,
+  CornerDownLeft,
   ExternalLink,
   FileDown,
   FileText,
   Film,
   GripVertical,
+  Keyboard,
   LayoutGrid,
   Link2,
   MessageSquare,
@@ -58,7 +60,16 @@ import {
 } from '../types/screenplay';
 import type { Storyboard, StoryboardFrame } from '../types/storyboard';
 import { useVisualViewportLock } from '../hooks/useVisualViewport';
+import {
+  ELEMENT_SHORTCUT_ORDER,
+  getElementShortcutDigit,
+  getFinalDraftTabTarget,
+  getNextStepSuggestions,
+  isMacPlatform,
+  type NextStepSuggestion,
+} from '../utils/screenplaySuggestions';
 import { FrameThumbnail } from './FrameThumbnail';
+import { KeyboardShortcutsModal } from './KeyboardShortcutsModal';
 import { ScreenplayBeatBoard } from './ScreenplayBeatBoard';
 import { ScreenplayNavigator } from './ScreenplayNavigator';
 
@@ -96,15 +107,6 @@ const SLUGLINE_PREFIXES = ['INT. ', 'EXT. ', 'INT./EXT. ', 'EXT./INT. '];
 const SLUGLINE_TIMES = [' - DAY', ' - NIGHT', ' - CONTINUOUS', ' - LATER'];
 const CHARACTER_EXTENSIONS = [' (V.O.)', ' (O.S.)', " (CONT'D)"];
 const TRANSITION_PRESETS = ['FADE IN:', 'CUT TO:', 'DISSOLVE TO:', 'SMASH CUT TO:', 'FADE OUT.'];
-const SHORTCUT_ELEMENT_ORDER: ScreenplayElementType[] = [
-  'scene_heading',
-  'action',
-  'character',
-  'parenthetical',
-  'dialogue',
-  'transition',
-  'shot',
-];
 
 const ELEMENT_ICONS: Record<
   ScreenplayElementType,
@@ -196,10 +198,16 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
   const [showNavigator, setShowNavigator] = useState(false);
   const [viewMode, setViewMode] = useState<'script' | 'cards'>('script');
   const [openMenu, setOpenMenu] = useState<'style' | 'insert' | null>(null);
+  const [showShortcutsModal, setShowShortcutsModal] = useState(false);
+  const [quickPickerOpen, setQuickPickerOpen] = useState(false);
+  const [quickPickerIndex, setQuickPickerIndex] = useState(0);
   const [creatingForSceneId, setCreatingForSceneId] = useState<string | null>(null);
   const [highlightedSceneId, setHighlightedSceneId] = useState<string | null>(null);
   const [linkingSceneId, setLinkingSceneId] = useState<string | null>(null);
   const [openNoteSceneIds, setOpenNoteSceneIds] = useState<Record<string, boolean>>({});
+  const isMac = useMemo(() => isMacPlatform(), []);
+  const modKeyLabel = isMac ? '⌘' : 'Ctrl';
+  const altKeyLabel = isMac ? '⌥' : 'Alt';
   const [showSceneDurations, setShowSceneDurations] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('scriptio_show_scene_durations');
@@ -286,6 +294,50 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
   // Smart Type autocomplete pools (characters + locations already in this script)
   const knownCharacters = useMemo(() => stats.characters.map((c) => c.name), [stats.characters]);
   const knownLocations = useMemo(() => stats.locations.map((l) => l.location), [stats.locations]);
+
+  // Context-aware next-step suggestions (Dialogue, Action, Parenthetical, Reply Character, etc.)
+  const nextStepData = useMemo(
+    () => getNextStepSuggestions(elements, activeIndex, knownCharacters),
+    [elements, activeIndex, knownCharacters]
+  );
+
+  // Full ordered options for the inline Final Draft Quick-Picker (top context suggestions first, then remaining formats)
+  const quickPickerItems = useMemo(() => {
+    const items: NextStepSuggestion[] = [...nextStepData.suggestions];
+    const coveredTypes = new Set(items.map((s) => s.type));
+    for (const meta of SCREENPLAY_ELEMENT_META) {
+      if (coveredTypes.has(meta.type)) continue;
+      items.push({
+        id: `picker-${meta.type}`,
+        type: meta.type,
+        label: meta.label,
+        reason: ELEMENT_PREVIEW_HINT[meta.type],
+        initialText:
+          meta.type === 'scene_heading'
+            ? 'INT. '
+            : meta.type === 'parenthetical'
+            ? '()'
+            : undefined,
+        shortcutDigit: getElementShortcutDigit(meta.type),
+      });
+    }
+    return items;
+  }, [nextStepData.suggestions]);
+
+  // Identify the #1 quick-pivot suggestion triggered by Alt+Enter (first non-Enter-default suggestion)
+  const altEnterSuggestion = useMemo(() => {
+    if (nextStepData.suggestions.length === 0) return null;
+    if (nextStepData.mode === 'switch') return nextStepData.suggestions[0];
+    return (
+      nextStepData.suggestions.find((s) => !s.isEnterDefault) || nextStepData.suggestions[0]
+    );
+  }, [nextStepData]);
+
+  // Close inline quick picker when active element changes
+  useEffect(() => {
+    setQuickPickerOpen(false);
+    setQuickPickerIndex(0);
+  }, [activeElementId, viewMode]);
 
   // Compute Find & Replace matches across all screenplay elements
   const findMatches = useMemo(() => {
@@ -415,18 +467,26 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
     }
   }, [focusSceneId, onClearFocusScene, expandScene]);
 
-  const focusElement = useCallback((id: string, caretEnd = true) => {
-    setActiveElementId(id);
-    requestAnimationFrame(() => {
-      const ta = textareaRefs.current[id];
-      if (!ta) return;
-      ta.focus();
-      if (caretEnd) {
-        const len = ta.value.length;
-        ta.setSelectionRange(len, len);
-      }
-    });
-  }, []);
+  const focusElement = useCallback(
+    (id: string, caret: boolean | 'start' | 'end' | 'inside-parens' = true) => {
+      setActiveElementId(id);
+      requestAnimationFrame(() => {
+        const ta = textareaRefs.current[id];
+        if (!ta) return;
+        ta.focus();
+        if (caret === 'inside-parens') {
+          const pos = ta.value.startsWith('(') ? 1 : ta.value.length;
+          ta.setSelectionRange(pos, pos);
+        } else if (caret === 'start' || caret === false) {
+          ta.setSelectionRange(0, 0);
+        } else {
+          const len = ta.value.length;
+          ta.setSelectionRange(len, len);
+        }
+      });
+    },
+    []
+  );
 
   const pushUndoSnapshot = useCallback(
     (mode: 'structural' | 'typing', elementId?: string) => {
@@ -499,27 +559,119 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
     );
   }, [commitElements]);
 
-  // Global keyboard shortcuts: Undo/Redo, Find (Ctrl/Cmd+F), and Format (Ctrl/Cmd+1..7)
+  // Ref for latest shortcut callbacks so the global keydown listener stays lean and always fresh
+  const shortcutActionsRef = useRef<{
+    applyAltEnter: () => void;
+    insertNewScene: () => void;
+    moveActiveScene: (delta: -1 | 1) => void;
+    toggleActiveSceneNote: () => void;
+  }>({
+    applyAltEnter: () => {},
+    insertNewScene: () => {},
+    moveActiveScene: () => {},
+    toggleActiveSceneNote: () => {},
+  });
+
+  // Global Final Draft-inspired keyboard shortcuts
   useEffect(() => {
     const onWindowKeyDown = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      if (e.isComposing) return;
+      const target = e.target as HTMLElement | null;
+      const isTextInput =
+        target !== null &&
+        (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA');
+      const isNonScriptInput =
+        target !== null && (target.tagName === 'INPUT' || target.tagName === 'SELECT');
+      const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
 
-      if (key === 'f') {
+      // Open Keyboard Shortcuts Reference (Cmd/Ctrl + / or '?' when not typing)
+      if ((mod && !e.altKey && (e.key === '/' || e.code === 'Slash')) || (!isTextInput && e.key === '?')) {
+        e.preventDefault();
+        setShowShortcutsModal((v) => !v);
+        return;
+      }
+
+      if (showShortcutsModal) return;
+
+      // Cmd/Ctrl + F -> Find; Cmd/Ctrl + H or Cmd/Ctrl + Shift + F -> Find & Replace
+      if (mod && !e.altKey && (key === 'f' || key === 'h')) {
         e.preventDefault();
         setViewMode('script');
         setShowFindBar(true);
+        if (key === 'h' || e.shiftKey) {
+          setShowReplaceRow(true);
+        }
         requestAnimationFrame(() => findInputRef.current?.focus());
         return;
       }
 
-      const target = e.target as HTMLElement | null;
-      // Preserve native undo/shortcuts inside metadata/title/find <input> or <select> fields
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT')) {
+      // Cmd/Ctrl + P or Cmd/Ctrl + Shift + E -> Open Export PDF / FDX dialog
+      if (mod && !e.altKey && (key === 'p' || (e.shiftKey && key === 'e'))) {
+        e.preventDefault();
+        onOpenExport();
         return;
       }
 
-      if (key === 'z') {
+      // Cmd/Ctrl + \ or Cmd/Ctrl + Shift + O -> Toggle Outline / Cast / Stats Navigator
+      if (mod && !e.altKey && (e.key === '\\' || e.code === 'Backslash' || (e.shiftKey && key === 'o'))) {
+        e.preventDefault();
+        setShowNavigator((v) => !v);
+        return;
+      }
+
+      // Cmd/Ctrl + Shift + B -> Toggle Beat Board Cards / Script view
+      if (mod && e.shiftKey && !e.altKey && key === 'b') {
+        e.preventDefault();
+        setViewMode((m) => (m === 'script' ? 'cards' : 'script'));
+        return;
+      }
+
+      // Cmd/Ctrl + Shift + N -> Insert New Scene
+      if (mod && e.shiftKey && !e.altKey && key === 'n') {
+        e.preventDefault();
+        setViewMode('script');
+        shortcutActionsRef.current.insertNewScene();
+        return;
+      }
+
+      // Cmd/Ctrl + Shift + M -> Toggle Scene Beat & Note for active scene
+      if (mod && e.shiftKey && !e.altKey && key === 'm') {
+        e.preventDefault();
+        setViewMode('script');
+        shortcutActionsRef.current.toggleActiveSceneNote();
+        return;
+      }
+
+      // Preserve native editing shortcuts inside non-script <input> / <select> fields
+      if (isNonScriptInput) {
+        return;
+      }
+
+      // Alt + Up / Down -> Move active scene up / down
+      if (e.altKey && !mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+        shortcutActionsRef.current.moveActiveScene(e.key === 'ArrowUp' ? -1 : 1);
+        return;
+      }
+
+      // Alt + Enter -> Execute top smart next-step pivot suggestion
+      if (e.altKey && !mod && e.key === 'Enter' && viewMode === 'script') {
+        e.preventDefault();
+        shortcutActionsRef.current.applyAltEnter();
+        return;
+      }
+
+      // Cmd/Ctrl + Space -> Open inline Final Draft Next-Step Element Picker
+      if (mod && !e.altKey && e.code === 'Space' && viewMode === 'script' && activeElementId) {
+        e.preventDefault();
+        setQuickPickerOpen((v) => !v);
+        setQuickPickerIndex(0);
+        return;
+      }
+
+      // Undo / Redo
+      if (mod && !e.altKey && key === 'z') {
         e.preventDefault();
         if (e.shiftKey) {
           handleRedo();
@@ -528,27 +680,53 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
         }
         return;
       }
-      if (key === 'y') {
+      if (mod && !e.altKey && key === 'y') {
         e.preventDefault();
         handleRedo();
         return;
       }
 
-      // Ctrl/Cmd+1..7 to rapidly switch element type (Final Draft / Highland style)
-      const num = Number(key);
-      if (num >= 1 && num <= SHORTCUT_ELEMENT_ORDER.length && activeElementId) {
-        e.preventDefault();
-        const nextType = SHORTCUT_ELEMENT_ORDER[num - 1];
-        pushUndoSnapshot('structural');
-        const next = elementsRef.current.map((el) =>
-          el.id === activeElementId ? { ...el, type: nextType } : el
-        );
-        commitElements(next);
+      // Final Draft Element Format Shortcuts: Alt+1..7, Cmd/Ctrl+1..7, or Cmd/Ctrl+Alt+1..7
+      // Uses e.code (Digit1..Digit7) so macOS Option+1..7 works cleanly despite dead-key symbols
+      if ((mod || e.altKey) && !e.shiftKey && viewMode === 'script' && activeElementId) {
+        const digitMatch = /^Digit([1-7])$/.exec(e.code);
+        const digit = digitMatch ? Number(digitMatch[1]) : Number(key);
+        if (digit >= 1 && digit <= ELEMENT_SHORTCUT_ORDER.length) {
+          e.preventDefault();
+          const nextType = ELEMENT_SHORTCUT_ORDER[digit - 1];
+          setQuickPickerOpen(false);
+          pushUndoSnapshot('structural');
+          const next = elementsRef.current.map((el) => {
+            if (el.id !== activeElementId) return el;
+            const nextText =
+              nextType === 'parenthetical' && !el.text.trim()
+                ? '()'
+                : nextType === 'scene_heading' && !el.text.trim()
+                ? 'INT. '
+                : el.text;
+            return { ...el, type: nextType, text: nextText };
+          });
+          commitElements(next);
+          focusElement(
+            activeElementId,
+            nextType === 'parenthetical' ? 'inside-parens' : 'end'
+          );
+        }
       }
     };
     window.addEventListener('keydown', onWindowKeyDown);
     return () => window.removeEventListener('keydown', onWindowKeyDown);
-  }, [handleUndo, handleRedo, activeElementId, pushUndoSnapshot, commitElements]);
+  }, [
+    handleUndo,
+    handleRedo,
+    activeElementId,
+    viewMode,
+    showShortcutsModal,
+    onOpenExport,
+    pushUndoSnapshot,
+    commitElements,
+    focusElement,
+  ]);
 
   const jumpToElement = useCallback(
     (elementId: string, selection?: { start: number; end: number }) => {
@@ -965,6 +1143,102 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
     setDropGroupIdx(null);
   };
 
+  // Apply a context-aware Next-Step Suggestion (converts empty line or inserts new block below)
+  const applyNextStepSuggestion = (suggestion: NextStepSuggestion) => {
+    setOpenMenu(null);
+    setQuickPickerOpen(false);
+    setQuickPickerIndex(0);
+
+    const caretMode = suggestion.type === 'parenthetical' ? 'inside-parens' : 'end';
+
+    if (!activeElement) {
+      handleInsertNewElement(suggestion.type, suggestion.initialText ?? '');
+      return;
+    }
+
+    const isCurrentEmpty = activeElement.text.trim().length === 0;
+
+    // If current line is empty (and not a scene heading), convert it directly instead of leaving an orphan blank line
+    if (isCurrentEmpty && activeElement.type !== 'scene_heading') {
+      pushUndoSnapshot('structural');
+      const nextText =
+        suggestion.initialText ??
+        (suggestion.type === 'scene_heading'
+          ? 'INT. '
+          : suggestion.type === 'parenthetical'
+          ? '()'
+          : '');
+      const next = elements.map((el) =>
+        el.id === activeElement.id ? { ...el, type: suggestion.type, text: nextText } : el
+      );
+      commitElements(next);
+      focusElement(activeElement.id, caretMode);
+      return;
+    }
+
+    if (elements.length >= SCREENPLAY_LIMITS.MAX_ELEMENTS) return;
+    pushUndoSnapshot('structural');
+
+    const normalizedCurrent = normalizeElementOnExit(activeElement);
+    const nextText =
+      suggestion.initialText ??
+      (suggestion.type === 'scene_heading'
+        ? 'INT. '
+        : suggestion.type === 'parenthetical'
+        ? '()'
+        : '');
+
+    if (suggestion.type === 'scene_heading') {
+      const heading = createScreenplayElement('scene_heading', nextText);
+      const toInsert =
+        elements.length + 2 <= SCREENPLAY_LIMITS.MAX_ELEMENTS
+          ? [heading, createScreenplayElement('action', '')]
+          : [heading];
+      const next = [
+        ...elements.slice(0, activeIndex),
+        normalizedCurrent,
+        ...toInsert,
+        ...elements.slice(activeIndex + 1),
+      ];
+      commitElements(next);
+      focusElement(heading.id, 'end');
+      return;
+    }
+
+    const created = createScreenplayElement(suggestion.type, nextText);
+    const next = [
+      ...elements.slice(0, activeIndex),
+      normalizedCurrent,
+      created,
+      ...elements.slice(activeIndex + 1),
+    ];
+    commitElements(next);
+    focusElement(created.id, caretMode);
+  };
+
+  // Keep global shortcut ref synced with latest scene & suggestion handlers
+  shortcutActionsRef.current = {
+    applyAltEnter: () => {
+      if (altEnterSuggestion) {
+        applyNextStepSuggestion(altEnterSuggestion);
+      }
+    },
+    insertNewScene: () => {
+      handleInsertNewScene('INT. ');
+    },
+    moveActiveScene: (delta: -1 | 1) => {
+      if (activeGroupIndex < 0) return;
+      handleMoveScene(activeGroupIndex, activeGroupIndex + delta);
+    },
+    toggleActiveSceneNote: () => {
+      if (activeGroupIndex < 0) return;
+      const group = sceneGroups[activeGroupIndex];
+      if (!group || !group.headingElement) return;
+      expandScene(group.id);
+      toggleSceneNote(group.id);
+    },
+  };
+
   const handleKeyDown = (
     e: React.KeyboardEvent<HTMLTextAreaElement>,
     el: ScreenplayElement,
@@ -972,20 +1246,125 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
   ) => {
     if (e.nativeEvent.isComposing) return;
 
+    // Inline Final Draft Next-Step Element Picker keyboard navigation
+    if (quickPickerOpen && el.id === activeElementId) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setQuickPickerOpen(false);
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setQuickPickerIndex((prev) => (prev + 1) % quickPickerItems.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setQuickPickerIndex((prev) => (prev - 1 + quickPickerItems.length) % quickPickerItems.length);
+        return;
+      }
+      if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        const chosen = quickPickerItems[quickPickerIndex] || quickPickerItems[0];
+        if (chosen) applyNextStepSuggestion(chosen);
+        return;
+      }
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && /^[1-7]$/.test(e.key)) {
+        e.preventDefault();
+        const targetType = ELEMENT_SHORTCUT_ORDER[Number(e.key) - 1];
+        const match =
+          quickPickerItems.find((item) => item.type === targetType) || {
+            id: `pick-${targetType}`,
+            type: targetType,
+            label: targetType,
+            reason: '',
+            shortcutDigit: Number(e.key),
+          };
+        applyNextStepSuggestion(match);
+        return;
+      }
+      // Typing any normal character dismisses the quick picker smoothly
+      if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        setQuickPickerOpen(false);
+      }
+    }
+
     if (e.key === 'Tab') {
       e.preventDefault();
+      // Final Draft SmartType completion: Tab accepts top Cast/Location autocomplete when typing
+      if (
+        !e.shiftKey &&
+        el.text.trim().length > 0 &&
+        smartSuggestions.items.length > 0 &&
+        (smartSuggestions.kind === 'character' || smartSuggestions.kind === 'location')
+      ) {
+        applySmartSuggestion(smartSuggestions.items[0]);
+        return;
+      }
+
       pushUndoSnapshot('structural');
-      const nextType: ScreenplayElementType =
-        el.type === 'action' && !e.shiftKey
-          ? 'character'
-          : el.type === 'dialogue' && !e.shiftKey
-          ? 'parenthetical'
-          : cycleElementTypeOnTab(el.type);
+      const nextType = getFinalDraftTabTarget(
+        el.type,
+        e.shiftKey,
+        el.text.trim().length === 0
+      );
+      const nextText =
+        nextType === 'parenthetical' && !el.text.trim()
+          ? '()'
+          : nextType === 'scene_heading' && !el.text.trim()
+          ? 'INT. '
+          : el.text;
       const next = elements.map((item) =>
-        item.id === el.id ? { ...item, type: nextType } : item
+        item.id === el.id ? { ...item, type: nextType, text: nextText } : item
       );
       commitElements(next);
+      if (nextType === 'parenthetical' && !el.text.trim()) {
+        focusElement(el.id, 'inside-parens');
+      }
       return;
+    }
+
+    // Seamless block-to-block ArrowUp / ArrowDown navigation (Final Draft style)
+    if (
+      (e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
+      !e.altKey &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.shiftKey
+    ) {
+      const target = e.currentTarget;
+      const selStart = target.selectionStart ?? 0;
+      const selEnd = target.selectionEnd ?? 0;
+      if (selStart === selEnd) {
+        if (e.key === 'ArrowUp' && index > 0) {
+          const firstNewline = el.text.indexOf('\n');
+          const onFirstLine = firstNewline === -1 || selStart <= firstNewline;
+          if (onFirstLine && selStart === 0) {
+            e.preventDefault();
+            const prevEl = elements[index - 1];
+            const prevGroup = sceneGroups.find((g) =>
+              g.items.some((item) => item.element.id === prevEl.id)
+            );
+            if (prevGroup) expandScene(prevGroup.id);
+            focusElement(prevEl.id, 'end');
+            return;
+          }
+        }
+        if (e.key === 'ArrowDown' && index < elements.length - 1) {
+          const lastNewline = el.text.lastIndexOf('\n');
+          const onLastLine = lastNewline === -1 || selStart > lastNewline;
+          if (onLastLine && selStart === el.text.length) {
+            e.preventDefault();
+            const nextEl = elements[index + 1];
+            const nextGroup = sceneGroups.find((g) =>
+              g.items.some((item) => item.element.id === nextEl.id)
+            );
+            if (nextGroup) expandScene(nextGroup.id);
+            focusElement(nextEl.id, 'start');
+            return;
+          }
+        }
+      }
     }
 
     // Standard screenplay Enter flow (Shift+Enter inserts a soft newline inside the block)
@@ -998,6 +1377,13 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
       const selEnd = target.selectionEnd ?? el.text.length;
       const before = el.text.slice(0, selStart);
       const after = el.text.slice(selEnd);
+
+      // Final Draft double-Enter on an empty Action line opens the inline Next-Step Quick Picker
+      if (el.type === 'action' && el.text.trim().length === 0) {
+        setQuickPickerOpen(true);
+        setQuickPickerIndex(0);
+        return;
+      }
 
       pushUndoSnapshot('structural');
 
@@ -1027,7 +1413,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
         ...elements.slice(index + 1),
       ];
       commitElements(next);
-      focusElement(created.id, nextType === 'scene_heading' && !after.trim());
+      focusElement(created.id, nextType === 'scene_heading' && !after.trim() ? 'end' : 'start');
       return;
     }
 
@@ -1361,6 +1747,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                 {SCREENPLAY_ELEMENT_META.map((item) => {
                   const Icon = ELEMENT_ICONS[item.type];
                   const isSelected = activeMeta.type === item.type;
+                  const digit = getElementShortcutDigit(item.type);
                   return (
                     <button
                       key={item.type}
@@ -1382,7 +1769,12 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                           </div>
                         </div>
                       </div>
-                      {isSelected && <Check className="w-4 h-4 text-[var(--md-primary)] shrink-0" />}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--md-surface-container)] text-[10px] font-mono text-[var(--md-on-surface-variant)] tabular-nums">
+                          {altKeyLabel}+{digit}
+                        </kbd>
+                        {isSelected && <Check className="w-4 h-4 text-[var(--md-primary)] shrink-0" />}
+                      </div>
                     </button>
                   );
                 })}
@@ -2161,6 +2553,57 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                           </button>
                         )}
 
+                        {/* Inline Final Draft Quick-Picker (Ctrl/Cmd+Space or Enter on empty Action line) */}
+                        {isActive && quickPickerOpen && (
+                          <div
+                            role="listbox"
+                            aria-label="Suggested next screenplay element"
+                            className="mt-1.5 w-full max-w-[300px] rounded-2xl bg-[var(--md-surface-container-high)] border border-[var(--md-outline-variant)]/60 shadow-xl py-1.5 z-30 relative"
+                          >
+                            <div className="px-3 py-1 flex items-center justify-between text-[10px] text-[var(--md-on-surface-variant)]">
+                              <span className="font-bold uppercase tracking-wider">
+                                {nextStepData.mode === 'switch' ? 'Format this line' : 'Suggested next step'}
+                              </span>
+                              <span className="font-mono">↑↓ · ↵ · Esc</span>
+                            </div>
+                            {quickPickerItems.map((item, idx) => {
+                              const ItemIcon = ELEMENT_ICONS[item.type];
+                              const highlighted = idx === quickPickerIndex;
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={highlighted}
+                                  onMouseDown={(e) => e.preventDefault()}
+                                  onMouseEnter={() => setQuickPickerIndex(idx)}
+                                  onClick={() => applyNextStepSuggestion(item)}
+                                  className={`w-full px-3 py-1.5 flex items-center justify-between gap-2 text-left transition-colors ${
+                                    highlighted
+                                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                                      : 'text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container-highest)]'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <ItemIcon className="w-3.5 h-3.5 text-[var(--md-primary)] shrink-0" />
+                                    <div className="min-w-0">
+                                      <div className="text-xs font-bold leading-tight truncate">
+                                        {item.label}
+                                      </div>
+                                      <div className="text-[10px] opacity-75 truncate">
+                                        {item.reason}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <kbd className="px-1.5 py-0.5 rounded bg-[var(--md-surface-container)] text-[10px] font-mono text-[var(--md-on-surface-variant)] shrink-0 tabular-nums">
+                                    {item.shortcutDigit}
+                                  </kbd>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
                         {/* Quiet Bidirectional Scene <-> Storyboard Cross-Reference Strip */}
                         {isScene && (
                           <div className="mt-1.5 mb-2 flex flex-col gap-2">
@@ -2304,76 +2747,137 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
         aria-label="Screenplay editing actions"
         className="shrink-0 z-20 bg-[var(--md-surface)]/95 backdrop-blur-md border-t border-[var(--md-outline-variant)]/60 pb-safe"
       >
-        {/* Contextual 1-Tap Helpers (Slugline prefixes, Transition presets, Smart Type Cast/Location suggestions) */}
+        {/* Contextual Next-Step Suggestions + Slugline/Transition Presets + SmartType Cast/Location */}
         {viewMode === 'script' &&
-          (activeElement?.type === 'scene_heading' ||
+          (nextStepData.suggestions.length > 0 ||
+            activeElement?.type === 'scene_heading' ||
             activeElement?.type === 'transition' ||
             smartSuggestions.items.length > 0) && (
-            <div className="border-b border-[var(--md-outline-variant)]/40 px-2.5 sm:px-5 py-1.5 flex items-center gap-1.5 overflow-x-auto">
-              {activeElement?.type === 'scene_heading' && (
-                <div className="lg:hidden flex items-center gap-1 shrink-0">
-                  {SLUGLINE_PREFIXES.map((prefix) => (
-                    <button
-                      key={prefix}
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => applySluglinePrefix(prefix)}
-                      className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--md-surface-container)] text-[11px] font-screenplay font-bold text-[var(--md-on-surface)] hover:bg-[var(--md-secondary-container)] whitespace-nowrap shrink-0"
-                    >
-                      {prefix.trim()}
-                    </button>
-                  ))}
-                  {SLUGLINE_TIMES.map((suffix) => (
-                    <button
-                      key={suffix}
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => applySluglineTime(suffix)}
-                      className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--md-surface-container-low)] text-[11px] font-screenplay text-[var(--md-on-surface-variant)] hover:bg-[var(--md-secondary-container)] whitespace-nowrap shrink-0"
-                    >
-                      {suffix.trim()}
-                    </button>
-                  ))}
+            <div className="border-b border-[var(--md-outline-variant)]/40 px-2.5 sm:px-5 py-1.5 flex items-center gap-2 overflow-x-auto">
+              {/* Context-Aware Next-Step Suggestions (Dialogue, Action, Parenthetical, Reply Character, etc.) */}
+              {nextStepData.suggestions.length > 0 && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--md-on-surface-variant)] shrink-0">
+                    {nextStepData.mode === 'switch' ? 'Switch' : 'Next'}
+                  </span>
+                  {nextStepData.suggestions.map((suggestion) => {
+                    const SuggestionIcon = ELEMENT_ICONS[suggestion.type];
+                    const isAltEnterTarget = altEnterSuggestion?.id === suggestion.id;
+                    return (
+                      <button
+                        key={suggestion.id}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => applyNextStepSuggestion(suggestion)}
+                        title={`${suggestion.reason} (${altKeyLabel}+${suggestion.shortcutDigit})`}
+                        className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                          suggestion.isEnterDefault
+                            ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] hover:opacity-90'
+                            : 'bg-[var(--md-surface-container)] text-[var(--md-on-surface)] hover:bg-[var(--md-secondary-container)] hover:text-[var(--md-on-secondary-container)]'
+                        }`}
+                      >
+                        <SuggestionIcon className="w-3.5 h-3.5 text-[var(--md-primary)] shrink-0" />
+                        <span>{suggestion.label}</span>
+                        {suggestion.isEnterDefault ? (
+                          <span className="hidden md:inline-flex items-center opacity-70" aria-hidden="true">
+                            <CornerDownLeft className="w-3 h-3" />
+                          </span>
+                        ) : isAltEnterTarget ? (
+                          <span className="hidden md:inline font-mono text-[10px] opacity-65 tabular-nums">
+                            {altKeyLabel}↵
+                          </span>
+                        ) : (
+                          <span className="hidden lg:inline font-mono text-[10px] opacity-55 tabular-nums">
+                            {altKeyLabel}{suggestion.shortcutDigit}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
+              )}
+
+              {activeElement?.type === 'scene_heading' && (
+                <>
+                  <span aria-hidden="true" className="lg:hidden h-4 w-px bg-[var(--md-outline-variant)]/70 shrink-0" />
+                  <div className="lg:hidden flex items-center gap-1 shrink-0">
+                    {SLUGLINE_PREFIXES.map((prefix) => (
+                      <button
+                        key={prefix}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => applySluglinePrefix(prefix)}
+                        className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--md-surface-container)] text-[11px] font-screenplay font-bold text-[var(--md-on-surface)] hover:bg-[var(--md-secondary-container)] whitespace-nowrap shrink-0"
+                      >
+                        {prefix.trim()}
+                      </button>
+                    ))}
+                    {SLUGLINE_TIMES.map((suffix) => (
+                      <button
+                        key={suffix}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => applySluglineTime(suffix)}
+                        className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--md-surface-container-low)] text-[11px] font-screenplay text-[var(--md-on-surface-variant)] hover:bg-[var(--md-secondary-container)] whitespace-nowrap shrink-0"
+                      >
+                        {suffix.trim()}
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
 
               {activeElement?.type === 'transition' && (
-                <div className="lg:hidden flex items-center gap-1 shrink-0">
-                  {TRANSITION_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => applyTransitionPreset(preset)}
-                      className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--md-surface-container)] text-[11px] font-screenplay font-bold text-[var(--md-on-surface)] hover:bg-[var(--md-secondary-container)] whitespace-nowrap shrink-0"
-                    >
-                      {preset}
-                    </button>
-                  ))}
-                </div>
+                <>
+                  <span aria-hidden="true" className="lg:hidden h-4 w-px bg-[var(--md-outline-variant)]/70 shrink-0" />
+                  <div className="lg:hidden flex items-center gap-1 shrink-0">
+                    {TRANSITION_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => applyTransitionPreset(preset)}
+                        className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--md-surface-container)] text-[11px] font-screenplay font-bold text-[var(--md-on-surface)] hover:bg-[var(--md-secondary-container)] whitespace-nowrap shrink-0"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
 
               {smartSuggestions.items.length > 0 && (
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--md-on-surface-variant)] shrink-0">
-                    {smartSuggestions.kind === 'location'
-                      ? 'Locations'
-                      : smartSuggestions.kind === 'extension'
-                      ? 'Ext'
-                      : 'Cast'}
-                  </span>
-                  {smartSuggestions.items.map((suggestion) => (
-                    <button
-                      key={suggestion}
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => applySmartSuggestion(suggestion)}
-                      className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--md-surface-container)] hover:bg-[var(--md-secondary-container)] hover:text-[var(--md-on-secondary-container)] text-[11px] font-screenplay font-bold text-[var(--md-on-surface)] whitespace-nowrap shrink-0 transition-colors"
-                    >
-                      {suggestion}
-                    </button>
-                  ))}
-                </div>
+                <>
+                  <span aria-hidden="true" className="h-4 w-px bg-[var(--md-outline-variant)]/70 shrink-0" />
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--md-on-surface-variant)] shrink-0">
+                      {smartSuggestions.kind === 'location'
+                        ? 'Locations'
+                        : smartSuggestions.kind === 'extension'
+                        ? 'Ext'
+                        : 'Cast'}
+                    </span>
+                    {smartSuggestions.items.map((suggestion, idx) => (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => applySmartSuggestion(suggestion)}
+                        className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--md-surface-container)] hover:bg-[var(--md-secondary-container)] hover:text-[var(--md-on-secondary-container)] text-[11px] font-screenplay font-bold text-[var(--md-on-surface)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                      >
+                        <span>{suggestion}</span>
+                        {idx === 0 &&
+                          activeElement &&
+                          activeElement.text.trim().length > 0 &&
+                          smartSuggestions.kind !== 'extension' && (
+                            <span className="hidden md:inline font-mono text-[10px] opacity-60">
+                              Tab
+                            </span>
+                          )}
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -2519,6 +3023,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                       return next;
                     });
                   }}
+                  title={`Find & Replace (${modKeyLabel}+F)`}
                   className={`min-h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                     showFindBar
                       ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
@@ -2527,6 +3032,15 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                 >
                   <Search className="w-3.5 h-3.5" />
                   <span>Find</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowShortcutsModal(true)}
+                  title={`Keyboard shortcuts (${modKeyLabel}+/)`}
+                  className="min-h-[34px] px-3 rounded-xl text-xs font-bold text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container-high)] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <Keyboard className="w-3.5 h-3.5" />
+                  <span className="hidden lg:inline">Shortcuts</span>
                 </button>
               </div>
 
@@ -2605,6 +3119,12 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
           </div>
         )}
       </footer>
+
+      <KeyboardShortcutsModal
+        isOpen={showShortcutsModal}
+        initialMode="screenplay"
+        onClose={() => setShowShortcutsModal(false)}
+      />
     </div>
   );
 };

@@ -14,6 +14,7 @@ import {
   FileDown,
   FileText,
   Grid3x3,
+  Keyboard,
   Layers,
   LayoutGrid,
   Lock,
@@ -49,7 +50,9 @@ import {
   INK_SWATCHES,
 } from './FrameCanvasEditor';
 import { useVisualViewportLock } from '../hooks/useVisualViewport';
+import { isMacPlatform } from '../utils/screenplaySuggestions';
 import { FrameThumbnail } from './FrameThumbnail';
+import { KeyboardShortcutsModal } from './KeyboardShortcutsModal';
 import { ShotInspector } from './ShotInspector';
 
 interface StudioWorkspaceProps {
@@ -128,6 +131,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     typeof window !== 'undefined' ? window.innerWidth >= 640 : true
   );
   const [addingFrame, setAddingFrame] = useState(false);
+  const [showShortcutsModal, setShowShortcutsModal] = useState(false);
+  const modKeyLabel = useMemo(() => (isMacPlatform() ? '⌘' : 'Ctrl'), []);
 
   useEffect(() => {
     try {
@@ -211,18 +216,40 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     onUpdateFrame(activeFrame.id, { strokes: [] });
   }, [isReadOnly, activeFrame, onUpdateFrame]);
 
-  // Keyboard shortcuts for Undo / Redo and slide stepping (when not typing in inputs)
+  // Keyboard shortcuts for Drawing Tools, Brush Size, Undo/Redo, Shot Navigation & Export
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
       const target = e.target as HTMLElement | null;
       const isTyping =
-        target &&
+        target !== null &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable);
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
 
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !isTyping) {
+      // Open Keyboard Shortcuts Reference (Cmd/Ctrl + / or '?' when not typing)
+      if ((mod && !e.altKey && (e.key === '/' || e.code === 'Slash')) || (!isTyping && e.key === '?')) {
+        e.preventDefault();
+        setShowShortcutsModal((v) => !v);
+        return;
+      }
+
+      if (showShortcutsModal) return;
+
+      // Cmd/Ctrl + P or Cmd/Ctrl + Shift + E -> Export PDF
+      if (mod && !e.altKey && (key === 'p' || (e.shiftKey && key === 'e'))) {
+        e.preventDefault();
+        onOpenExport();
+        return;
+      }
+
+      if (isTyping) return;
+
+      // Undo / Redo stroke
+      if (mod && key === 'z') {
         e.preventDefault();
         if (e.shiftKey) {
           handleRedo();
@@ -231,18 +258,82 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         }
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y' && !isTyping) {
+      if (mod && key === 'y') {
         e.preventDefault();
         handleRedo();
         return;
       }
-      if (!isTyping && workspaceView === 'slides' && frames.length > 1) {
-        if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+
+      if (mod || e.altKey) return;
+
+      // Drawing tools (Slides mode, editable board)
+      if (!isReadOnly && workspaceView === 'slides') {
+        const toolMap: Record<string, StrokeTool> = {
+          b: 'pen',
+          p: 'pencil',
+          m: 'marker',
+          h: 'marker',
+          e: 'eraser',
+          l: 'line',
+          r: 'rect',
+          a: 'arrow',
+        };
+        if (toolMap[key]) {
+          e.preventDefault();
+          setTool(toolMap[key]);
+          setOpenMenu(null);
+          return;
+        }
+        if (e.key === '[' || e.key === ']') {
+          e.preventDefault();
+          const idx = BRUSH_SIZES.findIndex((s) => s.value === brushSize);
+          const safeIdx = idx >= 0 ? idx : 1;
+          const nextIdx =
+            e.key === '['
+              ? Math.max(0, safeIdx - 1)
+              : Math.min(BRUSH_SIZES.length - 1, safeIdx + 1);
+          setBrushSize(BRUSH_SIZES[nextIdx].value);
+          return;
+        }
+      }
+
+      // Workspace & Shot actions
+      if (key === 'g') {
+        e.preventDefault();
+        setWorkspaceView((v) => (v === 'slides' ? 'grid' : 'slides'));
+        return;
+      }
+      if (key === 'i') {
+        e.preventDefault();
+        setShowInspector((v) => !v);
+        return;
+      }
+      if (key === 'n' && !isReadOnly && !addingFrame) {
+        e.preventDefault();
+        void (async () => {
+          setAddingFrame(true);
+          try {
+            await onAddFrame();
+          } finally {
+            setAddingFrame(false);
+          }
+        })();
+        return;
+      }
+      if (key === 'd' && !isReadOnly && activeFrame) {
+        e.preventDefault();
+        void onDuplicateFrame(activeFrame);
+        return;
+      }
+
+      // Shot stepping
+      if (workspaceView === 'slides' && frames.length > 1) {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'PageUp') {
           if (activeIndex > 0) {
             e.preventDefault();
             onSelectFrame(frames[activeIndex - 1].id);
           }
-        } else if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'PageDown') {
           if (activeIndex < frames.length - 1) {
             e.preventDefault();
             onSelectFrame(frames[activeIndex + 1].id);
@@ -252,7 +343,22 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleUndo, handleRedo, workspaceView, frames, activeIndex, onSelectFrame]);
+  }, [
+    handleUndo,
+    handleRedo,
+    workspaceView,
+    frames,
+    activeIndex,
+    activeFrame,
+    brushSize,
+    isReadOnly,
+    addingFrame,
+    showShortcutsModal,
+    onSelectFrame,
+    onAddFrame,
+    onDuplicateFrame,
+    onOpenExport,
+  ]);
 
   const totalRuntime = frames.reduce((sum, f) => sum + (f.durationSec || 0), 0);
   const timedShotCount = frames.filter((f) => (f.durationSec || 0) > 0).length;
@@ -1780,6 +1886,15 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
+                  onClick={() => setShowShortcutsModal(true)}
+                  title={`Keyboard shortcuts (${modKeyLabel}+/)`}
+                  className="min-h-[34px] px-2.5 lg:px-3 rounded-xl text-xs font-bold text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container-high)] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <Keyboard className="w-3.5 h-3.5" />
+                  <span className="hidden xl:inline">Shortcuts</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     if (showInspector && inspectorTab === 'stats') {
                       setShowInspector(false);
@@ -1850,6 +1965,12 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
           </div>
         )}
       </footer>
+
+      <KeyboardShortcutsModal
+        isOpen={showShortcutsModal}
+        initialMode="storyboard"
+        onClose={() => setShowShortcutsModal(false)}
+      />
     </div>
   );
 };
