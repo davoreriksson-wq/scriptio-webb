@@ -240,7 +240,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0 max-w-xs">
               <img
-                src="/pwa-192x192.png?v=3"
+                src="/pwa-192x192.png?v=4"
                 alt="Scriptio app icon"
                 className="w-11 h-11 rounded-2xl shrink-0 shadow-xs"
               />

@@ -41,7 +41,7 @@ export const PWAInstallButton: React.FC = () => {
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
                 <img
-                  src="/pwa-192x192.png?v=3"
+                  src="/pwa-192x192.png?v=4"
                   alt="Scriptio app icon"
                   className="w-10 h-10 rounded-xl shrink-0 shadow-xs"
                 />
