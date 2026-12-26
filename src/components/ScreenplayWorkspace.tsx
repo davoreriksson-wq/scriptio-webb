@@ -15,6 +15,7 @@ import {
   Clapperboard,
   Clock,
   ExternalLink,
+  FileDown,
   FileText,
   Film,
   GripVertical,
@@ -56,6 +57,7 @@ import {
   type ScreenplaySceneGroup,
 } from '../types/screenplay';
 import type { Storyboard, StoryboardFrame } from '../types/storyboard';
+import { useVisualViewportLock } from '../hooks/useVisualViewport';
 import { FrameThumbnail } from './FrameThumbnail';
 import { ScreenplayBeatBoard } from './ScreenplayBeatBoard';
 import { ScreenplayNavigator } from './ScreenplayNavigator';
@@ -68,6 +70,7 @@ interface ScreenplayWorkspaceProps {
   onClearFocusScene?: () => void;
   onBackToLibrary: () => void;
   onOpenSettings: () => void;
+  onOpenExport: () => void;
   onUpdateScript: (
     patch: Partial<
       Pick<
@@ -179,11 +182,13 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
   onClearFocusScene,
   onBackToLibrary,
   onOpenSettings,
+  onOpenExport,
   onUpdateScript,
   onOpenBoardFrame,
   onCreateShotFromScene,
   onLinkFrameToScene,
 }) => {
+  const viewportStyle = useVisualViewportLock();
   const [activeElementId, setActiveElementId] = useState<string | null>(
     script.elements[0]?.id ?? null
   );
@@ -1120,9 +1125,14 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-20 flex flex-col bg-[var(--md-surface)] text-[var(--md-on-surface)]">
+    <div
+      style={viewportStyle}
+      className="fixed inset-0 h-[100dvh] z-20 flex flex-col bg-[var(--md-surface)] text-[var(--md-on-surface)] overflow-hidden"
+    >
+      {/* Always-Visible Pinned Top Chrome (Header + Format/Insert Toolbar + Optional Drawers) */}
+      <div className="shrink-0 z-30 bg-[var(--md-surface)] border-b border-[var(--md-outline-variant)]/50 pt-safe">
       {/* Row 1: Compact Google Docs-style Document Header */}
-      <header className="shrink-0 h-14 sm:h-15 lg:h-16 bg-[var(--md-surface)] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4">
+      <header className="shrink-0 h-13 sm:h-15 lg:h-16 bg-[var(--md-surface)] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <button
             type="button"
@@ -1232,7 +1242,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
             }}
             aria-label="Find and replace"
             title="Find & Replace (Ctrl+F)"
-            className={`min-h-[34px] min-w-[34px] sm:min-h-[36px] sm:min-w-[36px] rounded-full inline-flex items-center justify-center text-xs font-bold transition-colors ${
+            className={`hidden sm:inline-flex min-h-[34px] min-w-[34px] sm:min-h-[36px] sm:min-w-[36px] rounded-full items-center justify-center text-xs font-bold transition-colors ${
               showFindBar
                 ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
                 : 'text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)]'
@@ -1247,7 +1257,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
               onClick={handleToggleCollapseAll}
               aria-label={allScenesCollapsed ? 'Maximize all scenes' : 'Minimize all scenes'}
               title={allScenesCollapsed ? 'Maximize all scenes' : 'Minimize all scenes'}
-              className={`min-h-[34px] min-w-[34px] sm:min-h-[36px] sm:min-w-[36px] lg:px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-bold transition-colors ${
+              className={`hidden sm:inline-flex min-h-[34px] min-w-[34px] sm:min-h-[36px] sm:min-w-[36px] lg:px-3 rounded-full items-center justify-center gap-1.5 text-xs font-bold transition-colors ${
                 allScenesCollapsed
                   ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
                   : 'text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)]'
@@ -1566,56 +1576,6 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
           )}
         </div>
 
-        {/* Mobile/Tablet compact contextual slugline strip when editing a Scene Heading */}
-        {activeElement?.type === 'scene_heading' && (
-          <div className="lg:hidden mt-1.5 mx-auto max-w-[1160px] flex items-center gap-1 overflow-x-auto px-1">
-            {SLUGLINE_PREFIXES.map((prefix) => (
-              <button
-                key={prefix}
-                type="button"
-                onClick={() => applySluglinePrefix(prefix)}
-                className="px-2.5 py-1 rounded-full bg-[var(--md-surface-container-low)] text-[11px] font-screenplay font-bold text-[var(--md-on-surface)] hover:bg-[var(--md-secondary-container)] whitespace-nowrap shrink-0"
-              >
-                {prefix.trim()}
-              </button>
-            ))}
-            {SLUGLINE_TIMES.map((suffix) => (
-              <button
-                key={suffix}
-                type="button"
-                onClick={() => applySluglineTime(suffix)}
-                className="px-2.5 py-1 rounded-full bg-[var(--md-surface-container-low)] text-[11px] font-screenplay text-[var(--md-on-surface-variant)] hover:bg-[var(--md-secondary-container)] whitespace-nowrap shrink-0"
-              >
-                {suffix.trim()}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Smart Type Auto-Complete suggestions for Characters & Locations (1-tap on mobile/desktop) */}
-        {smartSuggestions.items.length > 0 && (
-          <div className="mt-1.5 mx-auto max-w-[1160px] flex items-center gap-1.5 overflow-x-auto px-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--md-on-surface-variant)] shrink-0">
-              {smartSuggestions.kind === 'location'
-                ? 'Locations'
-                : smartSuggestions.kind === 'extension'
-                ? 'Ext'
-                : 'Cast'}
-            </span>
-            {smartSuggestions.items.map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => applySmartSuggestion(suggestion)}
-                className="px-2.5 py-1 rounded-full bg-[var(--md-surface-container-low)] hover:bg-[var(--md-secondary-container)] hover:text-[var(--md-on-secondary-container)] text-[11px] font-screenplay font-bold text-[var(--md-on-surface)] whitespace-nowrap shrink-0 transition-colors"
-              >
-                {suggestion}
-              </button>
-            ))}
-          </div>
-        )}
-
         {/* Find & Replace Bar (Ctrl/Cmd+F) */}
         {showFindBar && (
           <div className="mt-2 mx-auto max-w-[1160px] rounded-2xl bg-[var(--md-surface-container-low)] px-3 py-2 space-y-2">
@@ -1813,8 +1773,10 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
         </div>
       )}
 
+      </div>
+
       {/* Main Workspace Area: Collapsible Navigator + Script Editor or Beat Board */}
-      <div className="flex-1 min-h-0 flex overflow-hidden">
+      <div className="relative flex-1 min-h-0 flex overflow-hidden">
         <ScreenplayNavigator
           isOpen={showNavigator}
           scenes={scenes}
@@ -1845,12 +1807,12 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
         ) : (
       /* Scene-Container Screenplay Writing Surface */
       <div
-        className="flex-1 overflow-y-auto bg-[var(--md-surface)]"
+        className="flex-1 overflow-y-auto overscroll-contain bg-[var(--md-surface)]"
         onClick={(e) => {
           if (e.target === e.currentTarget) handleBlankCanvasClick();
         }}
       >
-        <div className="mx-auto w-full max-w-[840px] px-3 sm:px-6 pt-5 sm:pt-8 pb-44 min-h-full space-y-5">
+        <div className="mx-auto w-full max-w-[840px] px-3 sm:px-6 pt-5 sm:pt-8 pb-16 sm:pb-24 min-h-full space-y-5">
           {sceneGroups.map((group, groupIdx) => {
             const isGroupActive = groupIdx === activeGroupIndex;
             const isCollapsed = Boolean(collapsedSceneIds[group.id]);
@@ -1891,7 +1853,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                     }
                   }
                 }}
-                className={`group/scene relative rounded-[24px] px-5 sm:px-10 transition-all ${
+                className={`group/scene relative rounded-[24px] px-4 sm:px-10 transition-all ${
                   isCollapsed ? 'py-3 sm:py-3.5' : 'py-4 sm:py-6'
                 } ${
                   isDragging ? 'opacity-50 scale-[0.99]' : ''
@@ -1905,17 +1867,17 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                     : 'bg-[var(--md-surface-container-low)]/80 hover:bg-[var(--md-surface-container-low)]'
                 }`}
               >
-                {/* Scene Container Header Bar: drag handle + minimize/maximize + scene label + Move Up / Move Down / Delete */}
+                {/* Scene Container Header Bar: drag handle + minimize/maximize + scene label + duration + Move Up / Move Down / Delete */}
                 <div
                   draggable
                   onDragStart={(e) => handleSceneDragStart(e, groupIdx)}
                   onDragEnd={handleSceneDragEnd}
                   title="Drag to reorder scene"
-                  className={`flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing select-none ${
+                  className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 cursor-grab active:cursor-grabbing select-none ${
                     isCollapsed ? '' : 'pb-2.5 mb-2'
                   }`}
                 >
-                  <div className="min-w-0 flex-1 flex items-center gap-1.5">
+                  <div className="order-1 min-w-0 flex-1 flex items-center gap-1.5 overflow-hidden">
                     <GripVertical className="w-3.5 h-3.5 text-[var(--md-on-surface-variant)] opacity-45 group-hover/scene:opacity-85 transition-opacity shrink-0" />
 
                     <button
@@ -1928,7 +1890,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                       aria-expanded={!isCollapsed}
                       aria-label={isCollapsed ? 'Maximize scene' : 'Minimize scene'}
                       title={isCollapsed ? 'Maximize scene' : 'Minimize scene'}
-                      className="min-w-0 flex items-center gap-1.5 py-0.5 pr-2 rounded-lg text-left hover:bg-[var(--md-surface-container-high)]/70 transition-colors"
+                      className="min-w-0 max-w-full flex items-center gap-1.5 py-0.5 pr-1.5 rounded-lg text-left hover:bg-[var(--md-surface-container-high)]/70 transition-colors overflow-hidden"
                     >
                       {isCollapsed ? (
                         <ChevronRight className="w-3.5 h-3.5 text-[var(--md-on-surface-variant)] shrink-0" />
@@ -1951,10 +1913,10 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
 
                       {isCollapsed && showSceneDurations && group.headingElement?.durationMin !== undefined && (
                         <>
-                          <span aria-hidden="true" className="text-[var(--md-outline)] shrink-0">
+                          <span aria-hidden="true" className="hidden sm:inline text-[var(--md-outline)] shrink-0">
                             ·
                           </span>
-                          <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[var(--md-primary)] tabular-nums shrink-0">
+                          <span className="hidden sm:inline-flex items-center gap-0.5 text-[11px] font-bold text-[var(--md-primary)] tabular-nums shrink-0">
                             <Clock className="w-3 h-3" />
                             {formatMinutes(group.headingElement.durationMin)}
                           </span>
@@ -1966,7 +1928,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                           <span aria-hidden="true" className="text-[var(--md-outline)] shrink-0">
                             ·
                           </span>
-                          <span className="font-screenplay text-xs sm:text-sm font-bold text-[var(--md-on-surface)] truncate">
+                          <span className="font-screenplay text-xs sm:text-sm font-bold text-[var(--md-on-surface)] truncate min-w-0">
                             {headingSummary}
                           </span>
                           {firstBodyPreview && (
@@ -1982,14 +1944,17 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                         </>
                       )}
                     </button>
+                  </div>
 
-                    {!isCollapsed && showSceneDurations && group.headingElement && (
+                  {/* Scene Duration Input: dedicated sub-row on mobile (< sm), inline before actions on sm+ */}
+                  {!isCollapsed && showSceneDurations && group.headingElement && (
+                    <div className="order-3 w-full pl-5 pt-0.5 sm:order-2 sm:w-auto sm:pl-0 sm:pt-0 sm:mr-1 flex items-center">
                       <label
                         draggable={false}
                         onMouseDown={(e) => e.stopPropagation()}
                         onClick={(e) => e.stopPropagation()}
                         title="Scene duration in minutes"
-                        className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--md-surface-container)]/80 hover:bg-[var(--md-surface-container-high)] text-[11px] text-[var(--md-on-surface-variant)] cursor-text shrink-0 transition-colors"
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--md-surface-container)]/85 hover:bg-[var(--md-surface-container-high)] text-[11px] text-[var(--md-on-surface-variant)] cursor-text shrink-0 transition-colors"
                       >
                         <Clock className="w-3 h-3 text-[var(--md-primary)] shrink-0" />
                         <input
@@ -2003,15 +1968,25 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                           }
                           placeholder="0"
                           aria-label={`Scene ${group.sceneNumber ?? ''} duration in minutes`}
-                          className="w-10 bg-transparent text-right text-[11px] font-bold text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/45 focus:outline-none tabular-nums"
+                          className="w-11 bg-transparent text-right text-[11px] font-bold text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/45 focus:outline-none tabular-nums"
                         />
                         <span className="text-[10px]">min</span>
                       </label>
-                    )}
-                  </div>
+                    </div>
+                  )}
+
+                  {/* Collapsed mobile duration readout on its own clean sub-row */}
+                  {isCollapsed && showSceneDurations && group.headingElement?.durationMin !== undefined && (
+                    <div className="order-3 w-full pl-5 sm:hidden flex items-center">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--md-primary)] tabular-nums">
+                        <Clock className="w-3 h-3" />
+                        {formatMinutes(group.headingElement.durationMin)}
+                      </span>
+                    </div>
+                  )}
 
                   <div
-                    className={`flex items-center gap-0.5 shrink-0 transition-opacity ${
+                    className={`order-2 sm:order-3 flex items-center gap-0.5 shrink-0 transition-opacity ${
                       isGroupActive || isCollapsed
                         ? 'opacity-100'
                         : 'opacity-65 sm:opacity-0 sm:group-hover/scene:opacity-100 sm:focus-within:opacity-100'
@@ -2323,6 +2298,313 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
       </div>
         )}
       </div>
+
+      {/* Docked Responsive Bottom Editing Bar (always reachable above mobile keyboard & anchored on desktop) */}
+      <footer
+        aria-label="Screenplay editing actions"
+        className="shrink-0 z-20 bg-[var(--md-surface)]/95 backdrop-blur-md border-t border-[var(--md-outline-variant)]/60 pb-safe"
+      >
+        {/* Contextual 1-Tap Helpers (Slugline prefixes, Transition presets, Smart Type Cast/Location suggestions) */}
+        {viewMode === 'script' &&
+          (activeElement?.type === 'scene_heading' ||
+            activeElement?.type === 'transition' ||
+            smartSuggestions.items.length > 0) && (
+            <div className="border-b border-[var(--md-outline-variant)]/40 px-2.5 sm:px-5 py-1.5 flex items-center gap-1.5 overflow-x-auto">
+              {activeElement?.type === 'scene_heading' && (
+                <div className="lg:hidden flex items-center gap-1 shrink-0">
+                  {SLUGLINE_PREFIXES.map((prefix) => (
+                    <button
+                      key={prefix}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applySluglinePrefix(prefix)}
+                      className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--md-surface-container)] text-[11px] font-screenplay font-bold text-[var(--md-on-surface)] hover:bg-[var(--md-secondary-container)] whitespace-nowrap shrink-0"
+                    >
+                      {prefix.trim()}
+                    </button>
+                  ))}
+                  {SLUGLINE_TIMES.map((suffix) => (
+                    <button
+                      key={suffix}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applySluglineTime(suffix)}
+                      className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--md-surface-container-low)] text-[11px] font-screenplay text-[var(--md-on-surface-variant)] hover:bg-[var(--md-secondary-container)] whitespace-nowrap shrink-0"
+                    >
+                      {suffix.trim()}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {activeElement?.type === 'transition' && (
+                <div className="lg:hidden flex items-center gap-1 shrink-0">
+                  {TRANSITION_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyTransitionPreset(preset)}
+                      className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--md-surface-container)] text-[11px] font-screenplay font-bold text-[var(--md-on-surface)] hover:bg-[var(--md-secondary-container)] whitespace-nowrap shrink-0"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {smartSuggestions.items.length > 0 && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--md-on-surface-variant)] shrink-0">
+                    {smartSuggestions.kind === 'location'
+                      ? 'Locations'
+                      : smartSuggestions.kind === 'extension'
+                      ? 'Ext'
+                      : 'Cast'}
+                  </span>
+                  {smartSuggestions.items.map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applySmartSuggestion(suggestion)}
+                      className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--md-surface-container)] hover:bg-[var(--md-secondary-container)] hover:text-[var(--md-on-secondary-container)] text-[11px] font-screenplay font-bold text-[var(--md-on-surface)] whitespace-nowrap shrink-0 transition-colors"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+        {viewMode === 'script' ? (
+          <>
+            {/* Mobile & Small Tablet Bottom Editing Dock (< md): 1-tap insert, Tab-cycle & Export */}
+            <div className="md:hidden px-2 py-1.5 flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto">
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleInsertNewElement('scene_heading', 'INT. ')}
+                  aria-label="Insert scene heading"
+                  className="min-h-[36px] px-2.5 rounded-xl bg-[var(--md-surface-container)] hover:bg-[var(--md-secondary-container)] text-[11px] font-bold text-[var(--md-on-surface)] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                >
+                  <Film className="w-3.5 h-3.5 text-[var(--md-primary)] shrink-0" />
+                  <span>Scene</span>
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleInsertNewElement('action', '')}
+                  aria-label="Insert action"
+                  className="min-h-[36px] px-2.5 rounded-xl bg-[var(--md-surface-container-low)] hover:bg-[var(--md-surface-container-high)] text-[11px] font-bold text-[var(--md-on-surface)] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                >
+                  <AlignLeft className="w-3.5 h-3.5 text-[var(--md-on-surface-variant)] shrink-0" />
+                  <span>Action</span>
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleInsertNewElement('character', '')}
+                  aria-label="Insert character"
+                  className="min-h-[36px] px-2.5 rounded-xl bg-[var(--md-surface-container-low)] hover:bg-[var(--md-surface-container-high)] text-[11px] font-bold text-[var(--md-on-surface)] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                >
+                  <UserIcon className="w-3.5 h-3.5 text-[var(--md-on-surface-variant)] shrink-0" />
+                  <span>Char</span>
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleInsertNewElement('dialogue', '')}
+                  aria-label="Insert dialogue"
+                  className="min-h-[36px] px-2.5 rounded-xl bg-[var(--md-surface-container-low)] hover:bg-[var(--md-surface-container-high)] text-[11px] font-bold text-[var(--md-on-surface)] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                >
+                  <MessageSquare className="w-3.5 h-3.5 text-[var(--md-on-surface-variant)] shrink-0" />
+                  <span>Dialog</span>
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleInsertNewElement('parenthetical', '()')}
+                  aria-label="Insert parenthetical"
+                  className="min-h-[36px] px-2.5 rounded-xl bg-[var(--md-surface-container-low)] hover:bg-[var(--md-surface-container-high)] text-[11px] font-bold text-[var(--md-on-surface)] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                >
+                  <Parentheses className="w-3.5 h-3.5 text-[var(--md-on-surface-variant)] shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    if (!activeElement) return;
+                    handleSetCurrentType(cycleElementTypeOnTab(activeElement.type));
+                  }}
+                  aria-label="Cycle element format"
+                  title="Switch format of current line"
+                  className="min-h-[36px] px-2.5 rounded-xl bg-[var(--md-surface-container-low)] hover:bg-[var(--md-surface-container-high)] text-[11px] font-bold text-[var(--md-on-surface-variant)] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                >
+                  <ArrowRightToLine className="w-3.5 h-3.5 shrink-0" />
+                  <span>Tab</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowFindBar((v) => {
+                      const next = !v;
+                      if (next) requestAnimationFrame(() => findInputRef.current?.focus());
+                      return next;
+                    });
+                  }}
+                  aria-label="Find and replace"
+                  className={`min-h-[36px] min-w-[36px] rounded-xl inline-flex items-center justify-center shrink-0 transition-colors ${
+                    showFindBar
+                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                      : 'bg-[var(--md-surface-container-low)] text-[var(--md-on-surface-variant)]'
+                  }`}
+                >
+                  <Search className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={onOpenExport}
+                aria-label="Export screenplay"
+                title="Export PDF, FDX or Fountain"
+                className="min-h-[36px] px-3 rounded-xl bg-[var(--md-primary)] text-[var(--md-on-primary)] text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <FileDown className="w-3.5 h-3.5 shrink-0" />
+                <span>Export</span>
+              </button>
+            </div>
+
+            {/* Desktop Bottom Editing Bar (md+): Scene Actions | Clean Live Script Info | Export */}
+            <div className="hidden md:flex items-center justify-between gap-4 px-5 py-2">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleInsertNewScene('INT. ')}
+                  className="min-h-[34px] px-3 rounded-xl bg-[var(--md-surface-container)] hover:bg-[var(--md-secondary-container)] hover:text-[var(--md-on-secondary-container)] text-xs font-bold text-[var(--md-on-surface)] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5 text-[var(--md-primary)]" />
+                  <span>New Scene</span>
+                </button>
+                {activeGroupIndex >= 0 && sceneGroups[activeGroupIndex]?.headingElement && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      const activeGroup = sceneGroups[activeGroupIndex];
+                      if (!activeGroup) return;
+                      expandScene(activeGroup.id);
+                      toggleSceneNote(activeGroup.id);
+                    }}
+                    className={`min-h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                      openNoteSceneIds[sceneGroups[activeGroupIndex].id]
+                        ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                        : 'text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container-high)]'
+                    }`}
+                  >
+                    <StickyNote className="w-3.5 h-3.5" />
+                    <span>Scene Note</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowFindBar((v) => {
+                      const next = !v;
+                      if (next) requestAnimationFrame(() => findInputRef.current?.focus());
+                      return next;
+                    });
+                  }}
+                  className={`min-h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                    showFindBar
+                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                      : 'text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container-high)]'
+                  }`}
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>Find</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 text-[11px] text-[var(--md-on-surface-variant)] tabular-nums truncate">
+                <span className="font-bold text-[var(--md-on-surface)]">{activeMeta.label}</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {scenes.length} {scenes.length === 1 ? 'scene' : 'scenes'}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>~{script.pageCount}p</span>
+                {showSceneDurations && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {stats.plannedSceneMinutes > 0
+                        ? formatMinutes(stats.plannedSceneMinutes)
+                        : `~${stats.estimatedMinutes} min`}
+                    </span>
+                  </>
+                )}
+                <span aria-hidden="true" className="hidden xl:inline">
+                  ·
+                </span>
+                <span className="hidden xl:inline">{stats.wordCount.toLocaleString()} words</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={onOpenExport}
+                className="min-h-[34px] px-4 rounded-xl bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
+              >
+                <FileDown className="w-3.5 h-3.5" />
+                <span>Export PDF / FDX</span>
+              </button>
+            </div>
+          </>
+        ) : (
+          /* Beat Board Bottom Editing Bar */
+          <div className="px-3 sm:px-5 py-2 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => handleInsertNewScene('INT. ', sceneGroups.length - 1)}
+              className="min-h-[36px] px-3.5 rounded-xl bg-[var(--md-surface-container)] hover:bg-[var(--md-secondary-container)] hover:text-[var(--md-on-secondary-container)] text-xs font-bold text-[var(--md-on-surface)] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5 text-[var(--md-primary)]" />
+              <span>New Scene Card</span>
+            </button>
+
+            <div className="hidden sm:flex items-center gap-2 text-[11px] text-[var(--md-on-surface-variant)] tabular-nums">
+              <span>
+                {scenes.length} {scenes.length === 1 ? 'scene' : 'scenes'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>~{script.pageCount}p</span>
+              {showSceneDurations && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {stats.plannedSceneMinutes > 0
+                      ? formatMinutes(stats.plannedSceneMinutes)
+                      : `~${stats.estimatedMinutes} min`}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenExport}
+              className="min-h-[36px] px-4 rounded-xl bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>Export</span>
+            </button>
+          </div>
+        )}
+      </footer>
     </div>
   );
 };

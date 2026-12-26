@@ -3,10 +3,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Clapperboard,
   Cloud,
-  Copy,
-  FileDown,
   FileText,
-  Plus,
   Settings,
   Upload,
 } from 'lucide-react';
@@ -1527,87 +1524,9 @@ function StudioApp() {
     setActiveFrameId(frameId);
   };
 
-  const activeFrame = useMemo(
-    () => activeFrames.find((f) => f.id === activeFrameId) || activeFrames[0] || null,
-    [activeFrames, activeFrameId]
-  );
-
-  // Unified (+) Speed-Dial actions adapted to the current screen
-  const speedDialActions: SpeedDialAction[] = useMemo(() => {
-    if (activeScript) {
-      return [
-        {
-          id: 'import-script-in-editor',
-          label: 'Import .FDX / .Fountain',
-          icon: Upload,
-          onClick: handleTriggerImportScript,
-        },
-        {
-          id: 'new-board-from-script',
-          label: 'New Storyboard',
-          icon: Clapperboard,
-          onClick: () => setShowCreateBoardModal(true),
-        },
-        {
-          id: 'new-script',
-          label: 'New Screenplay',
-          icon: FileText,
-          onClick: () => setShowCreateScriptModal(true),
-        },
-        {
-          id: 'export-script-pdf',
-          label: 'Export Script (PDF / FDX)',
-          icon: FileDown,
-          primary: true,
-          onClick: () => setShowScriptExportModal(true),
-        },
-      ];
-    }
-
-    if (activeBoard) {
-      const canEdit = activeBoard.status !== 'completed';
-      return [
-        {
-          id: 'new-script-from-board',
-          label: 'New Screenplay',
-          icon: FileText,
-          onClick: () => setShowCreateScriptModal(true),
-        },
-        {
-          id: 'new-board',
-          label: 'New Storyboard',
-          icon: Clapperboard,
-          onClick: () => setShowCreateBoardModal(true),
-        },
-        {
-          id: 'export-pdf',
-          label: 'Export PDF',
-          icon: FileDown,
-          onClick: () => setShowBoardExportModal(true),
-        },
-        {
-          id: 'duplicate-shot',
-          label: 'Duplicate Shot',
-          icon: Copy,
-          disabled: !canEdit || !activeFrame,
-          onClick: () => {
-            if (activeFrame) void handleDuplicateFrame(activeFrame);
-          },
-        },
-        {
-          id: 'add-shot',
-          label: 'Add Shot',
-          icon: Plus,
-          primary: true,
-          disabled: !canEdit,
-          onClick: () => {
-            void handleAddFrame();
-          },
-        },
-      ];
-    }
-
-    return [
+  // Library (+) Speed-Dial actions (fullscreen editors have docked bottom action bars)
+  const speedDialActions: SpeedDialAction[] = useMemo(
+    () => [
       {
         id: 'import-script',
         label: 'Import .FDX / .Fountain',
@@ -1627,8 +1546,9 @@ function StudioApp() {
         primary: true,
         onClick: () => setShowCreateScriptModal(true),
       },
-    ];
-  }, [activeScript, activeBoard, activeFrame, handleTriggerImportScript]);
+    ],
+    [handleTriggerImportScript]
+  );
 
   const isFullscreenEditor = Boolean(activeScript || activeBoard);
   const firstName = user?.displayName?.split(' ')[0] || user?.email?.split('@')[0] || 'Account';
@@ -1711,6 +1631,7 @@ function StudioApp() {
             onClearFocusScene={() => setFocusSceneId(null)}
             onBackToLibrary={goHome}
             onOpenSettings={() => setShowSettingsModal(true)}
+            onOpenExport={() => setShowScriptExportModal(true)}
             onUpdateScript={handleUpdateScript}
             onOpenBoardFrame={handleOpenBoardFrame}
             onCreateShotFromScene={handleCreateShotFromScene}
@@ -1724,6 +1645,7 @@ function StudioApp() {
             activeFrameId={activeFrameId}
             onBackToLibrary={goHome}
             onOpenSettings={() => setShowSettingsModal(true)}
+            onOpenExport={() => setShowBoardExportModal(true)}
             onOpenScriptScene={handleOpenScriptScene}
             onUpdateBoard={handleUpdateBoard}
             onSelectFrame={handleSelectFrame}
@@ -1803,19 +1725,23 @@ function StudioApp() {
         </div>
       )}
 
-      {/* Unified Multi-Function (+) Material Design 3 Speed-Dial */}
-      <FabSpeedDial
-        isOpen={fabMenuOpen}
-        onToggle={() => setFabMenuOpen((prev) => !prev)}
-        onClose={() => setFabMenuOpen(false)}
-        actions={speedDialActions}
-      />
+      {/* Library (+) Material Design 3 Speed-Dial */}
+      {!isFullscreenEditor && (
+        <FabSpeedDial
+          isOpen={fabMenuOpen}
+          onToggle={() => setFabMenuOpen((prev) => !prev)}
+          onClose={() => setFabMenuOpen(false)}
+          actions={speedDialActions}
+        />
+      )}
 
       {/* Material 3 Inverse Surface Snackbar */}
       {toast && (
         <div
           role="status"
-          className="fixed bottom-6 left-4 sm:left-6 z-50 px-4 py-3 rounded-xl bg-[var(--md-on-surface)] text-[var(--md-surface)] text-xs font-bold shadow-xl"
+          className={`fixed left-4 sm:left-6 z-50 px-4 py-3 rounded-xl bg-[var(--md-on-surface)] text-[var(--md-surface)] text-xs font-bold shadow-xl ${
+            isFullscreenEditor ? 'bottom-16' : 'bottom-6'
+          }`}
         >
           {toast}
         </div>

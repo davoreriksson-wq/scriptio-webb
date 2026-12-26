@@ -11,6 +11,7 @@ import {
   ChevronUp,
   Clock,
   Copy,
+  FileDown,
   FileText,
   Grid3x3,
   Layers,
@@ -47,6 +48,7 @@ import {
   GUIDE_OPTIONS,
   INK_SWATCHES,
 } from './FrameCanvasEditor';
+import { useVisualViewportLock } from '../hooks/useVisualViewport';
 import { FrameThumbnail } from './FrameThumbnail';
 import { ShotInspector } from './ShotInspector';
 
@@ -57,6 +59,7 @@ interface StudioWorkspaceProps {
   activeFrameId: string | null;
   onBackToLibrary: () => void;
   onOpenSettings: () => void;
+  onOpenExport: () => void;
   onOpenScriptScene: (scriptId: string, sceneId?: string) => void;
   onUpdateBoard: (patch: Partial<Pick<Storyboard, 'title' | 'director' | 'description'>>) => void;
   onSelectFrame: (frameId: string) => void;
@@ -98,6 +101,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   activeFrameId,
   onBackToLibrary,
   onOpenSettings,
+  onOpenExport,
   onOpenScriptScene,
   onUpdateBoard,
   onSelectFrame,
@@ -108,6 +112,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   onMoveFrame,
   onUpdateFrame,
 }) => {
+  const viewportStyle = useVisualViewportLock();
   const [workspaceView, setWorkspaceView] = useState<'slides' | 'grid'>('slides');
   const [showInspector, setShowInspector] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<'shot' | 'stats'>('shot');
@@ -119,7 +124,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       return true;
     }
   });
-  const [showNotesBar, setShowNotesBar] = useState(true);
+  const [showNotesBar, setShowNotesBar] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 640 : true
+  );
   const [addingFrame, setAddingFrame] = useState(false);
 
   useEffect(() => {
@@ -387,9 +394,14 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-20 flex flex-col bg-[var(--md-surface)] text-[var(--md-on-surface)]">
+    <div
+      style={viewportStyle}
+      className="fixed inset-0 h-[100dvh] z-20 flex flex-col bg-[var(--md-surface)] text-[var(--md-on-surface)] overflow-hidden"
+    >
+      {/* Always-Visible Pinned Top Chrome (Header + Drawing Toolbar) */}
+      <div className="shrink-0 z-30 bg-[var(--md-surface)] border-b border-[var(--md-outline-variant)]/50 pt-safe">
       {/* Row 1: Compact Google Slides-style Document Header (matches ScreenplayWorkspace) */}
-      <header className="shrink-0 h-14 sm:h-15 lg:h-16 bg-[var(--md-surface)] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4">
+      <header className="shrink-0 h-13 sm:h-15 lg:h-16 bg-[var(--md-surface)] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <button
             type="button"
@@ -814,10 +826,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
           </div>
         </div>
       )}
+      </div>
 
       {/* Main Body: Slide Sorter Grid View OR Classic Google Slides Split Workspace */}
       {workspaceView === 'grid' ? (
-        <div className="flex-1 overflow-y-auto bg-[var(--md-surface-container-low)] px-4 sm:px-6 lg:px-8 py-6 pb-28">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[var(--md-surface-container-low)] px-4 sm:px-6 lg:px-8 py-6 pb-16">
           {frames.length === 0 ? (
             <div className="max-w-md mx-auto mt-16 text-center space-y-3">
               <h2 className="font-headline text-xl">No shots yet</h2>
@@ -948,7 +961,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
           )}
         </div>
       ) : activeFrame ? (
-        <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden border-t border-[var(--md-outline-variant)]/50">
+        <div className="relative flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
           {/* LEFT VERTICAL FILMSTRIP (Classic Google Slides slide sidebar on md+) */}
           <aside
             aria-label="Storyboard slides"
@@ -1098,116 +1111,156 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 
             {/* Google Slides-style Speaker Notes / Shot Notes Area below the slide */}
             <section className="shrink-0 bg-[var(--md-surface)] border-t border-[var(--md-outline-variant)]/70">
-              <div className="px-4 sm:px-6 py-1.5 flex items-center justify-between gap-2 border-b border-[var(--md-outline-variant)]/40">
-                <div className="flex items-center gap-2 min-w-0 flex-1 overflow-x-auto">
-                  <span className="text-[11px] font-bold text-[var(--md-primary)] tabular-nums shrink-0">
-                    Shot {String(activeIndex + 1).padStart(2, '0')}
-                  </span>
-                  <span aria-hidden="true" className="text-[var(--md-outline)]">
-                    ·
-                  </span>
-                  <input
-                    type="text"
-                    value={activeFrame.title}
-                    disabled={isReadOnly}
-                    maxLength={BLUEPRINT_LIMITS.TITLE_MAX}
-                    onChange={(e) => onUpdateFrame(activeFrame.id, { title: e.target.value })}
-                    placeholder="Shot title..."
-                    aria-label="Shot title"
-                    className="min-w-[110px] max-w-[240px] bg-transparent text-xs font-bold text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/50 focus:outline-none truncate"
-                  />
-                  <span aria-hidden="true" className="hidden sm:inline text-[var(--md-outline)]">
-                    ·
-                  </span>
-                  <select
-                    value={activeFrame.shotSize}
-                    disabled={isReadOnly}
-                    onChange={(e) =>
-                      onUpdateFrame(activeFrame.id, { shotSize: e.target.value as ShotSize })
-                    }
-                    aria-label="Shot size"
-                    className="hidden sm:inline-block bg-transparent text-[11px] font-bold text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] focus:outline-none cursor-pointer shrink-0"
-                  >
-                    {SHOT_SIZES.map((s) => (
-                      <option key={s.value} value={s.value}>
-                        {s.value}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="hidden md:inline text-[11px] text-[var(--md-on-surface-variant)] tabular-nums shrink-0">
-                    {activeFrame.lens}
-                  </span>
-                  {showShotDurations && (
-                    <>
-                      <span aria-hidden="true" className="hidden sm:inline text-[var(--md-outline)]">
-                        ·
-                      </span>
-                      <label
-                        title="Shot duration in minutes"
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--md-surface-container)]/80 hover:bg-[var(--md-surface-container-high)] text-[11px] text-[var(--md-on-surface-variant)] cursor-text shrink-0 transition-colors"
-                      >
-                        <Clock className="w-3 h-3 text-[var(--md-primary)] shrink-0" />
-                        <input
-                          type="number"
-                          min={0}
-                          max={BLUEPRINT_LIMITS.MAX_DURATION_MIN}
-                          step={0.5}
-                          disabled={isReadOnly}
-                          value={activeFrame.durationSec > 0 ? secondsToMinutes(activeFrame.durationSec) : ''}
-                          onChange={(e) => {
-                            const normalized = e.target.value.replace(',', '.').trim();
-                            if (normalized === '') {
-                              onUpdateFrame(activeFrame.id, { durationSec: 0 });
-                              return;
-                            }
-                            const parsed = parseFloat(normalized);
-                            if (Number.isFinite(parsed)) {
-                              onUpdateFrame(activeFrame.id, { durationSec: minutesToSeconds(parsed) });
-                            }
-                          }}
-                          placeholder="0"
-                          aria-label="Shot duration in minutes"
-                          className="w-10 bg-transparent text-right text-[11px] font-bold text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/45 focus:outline-none tabular-nums"
-                        />
-                        <span className="text-[10px]">min</span>
-                      </label>
-                      <span className="hidden lg:inline text-[11px] text-[var(--md-on-surface-variant)] tabular-nums shrink-0">
-                        TC {formatTimecode(startTimes[activeIndex] || 0)}
-                      </span>
-                    </>
-                  )}
-                  {activeFrame.linkedSceneHeading && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        activeFrame.linkedScriptId &&
-                        onOpenScriptScene(activeFrame.linkedScriptId, activeFrame.linkedSceneId)
+              <div className="border-b border-[var(--md-outline-variant)]/40">
+                <div className="px-4 sm:px-6 py-1.5 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
+                    <span className="text-[11px] font-bold text-[var(--md-primary)] tabular-nums shrink-0">
+                      Shot {String(activeIndex + 1).padStart(2, '0')}
+                    </span>
+                    <span aria-hidden="true" className="text-[var(--md-outline)] shrink-0">
+                      ·
+                    </span>
+                    <input
+                      type="text"
+                      value={activeFrame.title}
+                      disabled={isReadOnly}
+                      maxLength={BLUEPRINT_LIMITS.TITLE_MAX}
+                      onChange={(e) => onUpdateFrame(activeFrame.id, { title: e.target.value })}
+                      placeholder="Shot title..."
+                      aria-label="Shot title"
+                      className="min-w-0 flex-1 sm:flex-none sm:w-[170px] md:w-[210px] bg-transparent text-xs font-bold text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/50 focus:outline-none truncate"
+                    />
+                    <span aria-hidden="true" className="hidden sm:inline text-[var(--md-outline)] shrink-0">
+                      ·
+                    </span>
+                    <select
+                      value={activeFrame.shotSize}
+                      disabled={isReadOnly}
+                      onChange={(e) =>
+                        onUpdateFrame(activeFrame.id, { shotSize: e.target.value as ShotSize })
                       }
-                      className="hidden lg:inline-flex items-center gap-1 text-[11px] font-screenplay font-bold text-[var(--md-primary)] hover:underline truncate max-w-[200px]"
+                      aria-label="Shot size"
+                      className="hidden sm:inline-block bg-transparent text-[11px] font-bold text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] focus:outline-none cursor-pointer shrink-0"
                     >
-                      <FileText className="w-3 h-3 shrink-0" />
-                      <span className="truncate">{activeFrame.linkedSceneHeading}</span>
-                    </button>
-                  )}
+                      {SHOT_SIZES.map((s) => (
+                        <option key={s.value} value={s.value}>
+                          {s.value}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="hidden md:inline text-[11px] text-[var(--md-on-surface-variant)] tabular-nums shrink-0">
+                      {activeFrame.lens}
+                    </span>
+                    {showShotDurations && (
+                      <>
+                        <span aria-hidden="true" className="hidden sm:inline text-[var(--md-outline)] shrink-0">
+                          ·
+                        </span>
+                        <label
+                          title="Shot duration in minutes"
+                          className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--md-surface-container)]/80 hover:bg-[var(--md-surface-container-high)] text-[11px] text-[var(--md-on-surface-variant)] cursor-text shrink-0 transition-colors"
+                        >
+                          <Clock className="w-3 h-3 text-[var(--md-primary)] shrink-0" />
+                          <input
+                            type="number"
+                            min={0}
+                            max={BLUEPRINT_LIMITS.MAX_DURATION_MIN}
+                            step={0.5}
+                            disabled={isReadOnly}
+                            value={activeFrame.durationSec > 0 ? secondsToMinutes(activeFrame.durationSec) : ''}
+                            onChange={(e) => {
+                              const normalized = e.target.value.replace(',', '.').trim();
+                              if (normalized === '') {
+                                onUpdateFrame(activeFrame.id, { durationSec: 0 });
+                                return;
+                              }
+                              const parsed = parseFloat(normalized);
+                              if (Number.isFinite(parsed)) {
+                                onUpdateFrame(activeFrame.id, { durationSec: minutesToSeconds(parsed) });
+                              }
+                            }}
+                            placeholder="0"
+                            aria-label="Shot duration in minutes"
+                            className="w-10 bg-transparent text-right text-[11px] font-bold text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/45 focus:outline-none tabular-nums"
+                          />
+                          <span className="text-[10px]">min</span>
+                        </label>
+                        <span className="hidden lg:inline text-[11px] text-[var(--md-on-surface-variant)] tabular-nums shrink-0">
+                          TC {formatTimecode(startTimes[activeIndex] || 0)}
+                        </span>
+                      </>
+                    )}
+                    {activeFrame.linkedSceneHeading && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          activeFrame.linkedScriptId &&
+                          onOpenScriptScene(activeFrame.linkedScriptId, activeFrame.linkedSceneId)
+                        }
+                        className="hidden lg:inline-flex items-center gap-1 text-[11px] font-screenplay font-bold text-[var(--md-primary)] hover:underline truncate max-w-[200px]"
+                      >
+                        <FileText className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{activeFrame.linkedSceneHeading}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowNotesBar((v) => !v)}
+                    aria-label={showNotesBar ? 'Collapse notes' : 'Expand notes'}
+                    title={showNotesBar ? 'Collapse notes' : 'Expand notes'}
+                    className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)] shrink-0"
+                  >
+                    {showNotesBar ? (
+                      <ChevronDown className="w-4 h-4" />
+                    ) : (
+                      <ChevronUp className="w-4 h-4" />
+                    )}
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowNotesBar((v) => !v)}
-                  aria-label={showNotesBar ? 'Collapse notes' : 'Expand notes'}
-                  title={showNotesBar ? 'Collapse notes' : 'Expand notes'}
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)] shrink-0 mr-14 md:mr-14"
-                >
-                  {showNotesBar ? (
-                    <ChevronDown className="w-4 h-4" />
-                  ) : (
-                    <ChevronUp className="w-4 h-4" />
-                  )}
-                </button>
+                {/* Mobile-only duration & timecode sub-row so it never overlaps shot info */}
+                {showShotDurations && (
+                  <div className="sm:hidden px-4 pb-2 flex items-center gap-2.5">
+                    <label
+                      title="Shot duration in minutes"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--md-surface-container)]/85 text-[11px] text-[var(--md-on-surface-variant)] cursor-text shrink-0"
+                    >
+                      <Clock className="w-3 h-3 text-[var(--md-primary)] shrink-0" />
+                      <input
+                        type="number"
+                        min={0}
+                        max={BLUEPRINT_LIMITS.MAX_DURATION_MIN}
+                        step={0.5}
+                        disabled={isReadOnly}
+                        value={activeFrame.durationSec > 0 ? secondsToMinutes(activeFrame.durationSec) : ''}
+                        onChange={(e) => {
+                          const normalized = e.target.value.replace(',', '.').trim();
+                          if (normalized === '') {
+                            onUpdateFrame(activeFrame.id, { durationSec: 0 });
+                            return;
+                          }
+                          const parsed = parseFloat(normalized);
+                          if (Number.isFinite(parsed)) {
+                            onUpdateFrame(activeFrame.id, { durationSec: minutesToSeconds(parsed) });
+                          }
+                        }}
+                        placeholder="0"
+                        aria-label="Shot duration in minutes"
+                        className="w-11 bg-transparent text-right text-[11px] font-bold text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/45 focus:outline-none tabular-nums"
+                      />
+                      <span className="text-[10px]">min</span>
+                    </label>
+                    <span className="text-[10px] text-[var(--md-on-surface-variant)] tabular-nums">
+                      {activeFrame.shotSize} · TC {formatTimecode(startTimes[activeIndex] || 0)}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {showNotesBar && (
-                <div className="px-4 sm:px-6 py-2.5 pr-20 sm:pr-24">
+                <div className="px-4 sm:px-6 py-2.5">
                   <textarea
                     rows={2}
                     value={activeFrame.actionDescription}
@@ -1237,7 +1290,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     </span>
 
                     {/* Grouped Move Left / Move Right / Delete controls (matches Screenplay) */}
-                    <div className="flex items-center gap-1 pr-14">
+                    <div className="flex items-center gap-1">
                       <button
                         type="button"
                         disabled={actionIdx === 0}
@@ -1284,7 +1337,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 );
               })()}
 
-              <div className="px-3 py-2 flex items-center gap-2 overflow-x-auto pr-20">
+              <div className="px-3 py-2 flex items-center gap-2 overflow-x-auto">
                 {frames.map((frame, idx) => {
                   const isSelected = frame.id === activeFrame.id;
                   const isActionTarget = frame.id === mobileActionFrameId;
@@ -1347,9 +1400,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               <div
                 aria-hidden="true"
                 onClick={() => setShowInspector(false)}
-                className="fixed inset-0 top-[52px] z-20 bg-black/30 md:hidden"
+                className="absolute inset-0 z-20 bg-black/30 md:hidden"
               />
-              <aside className="fixed inset-y-0 right-0 top-[52px] z-30 w-full max-w-[340px] md:static md:top-auto md:w-[320px] xl:w-[350px] shrink-0 bg-[var(--md-surface)] border-l border-[var(--md-outline-variant)]/70 flex flex-col overflow-hidden shadow-2xl md:shadow-none">
+              <aside className="absolute inset-y-0 right-0 z-30 w-full max-w-[340px] md:static md:w-[320px] xl:w-[350px] shrink-0 bg-[var(--md-surface)] border-l border-[var(--md-outline-variant)]/70 flex flex-col overflow-hidden shadow-2xl md:shadow-none">
                 {/* Sidebar Header + Shot / Stats Tabs */}
                 <div className="shrink-0 px-4 pt-3.5 pb-2.5 space-y-2.5 border-b border-[var(--md-outline-variant)]/60">
                   <div className="flex items-center justify-between gap-2">
@@ -1554,6 +1607,249 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
           </div>
         </div>
       )}
+
+      {/* Docked Responsive Bottom Editing Bar (Mobile & Desktop adapted) */}
+      <footer
+        aria-label="Storyboard editing actions"
+        className="shrink-0 z-20 bg-[var(--md-surface)]/95 backdrop-blur-md border-t border-[var(--md-outline-variant)]/60 pb-safe"
+      >
+        {workspaceView === 'slides' && activeFrame ? (
+          <>
+            {/* Mobile Bottom Editing Bar (< md) */}
+            <div className="md:hidden px-2.5 py-1.5 flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto">
+                {!isReadOnly && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={addingFrame}
+                      onClick={() => void handleAdd()}
+                      aria-label="Add new shot"
+                      className="min-h-[36px] px-2.5 rounded-xl bg-[var(--md-surface-container)] hover:bg-[var(--md-secondary-container)] text-[11px] font-bold text-[var(--md-on-surface)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 disabled:opacity-40"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-[var(--md-primary)] shrink-0" />
+                      <span>Shot</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void onDuplicateFrame(activeFrame)}
+                      aria-label="Duplicate shot"
+                      title="Duplicate shot"
+                      className="min-h-[36px] px-2.5 rounded-xl bg-[var(--md-surface-container-low)] hover:bg-[var(--md-surface-container-high)] text-[11px] font-bold text-[var(--md-on-surface)] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                    >
+                      <Copy className="w-3.5 h-3.5 text-[var(--md-on-surface-variant)] shrink-0" />
+                      <span>Copy</span>
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowNotesBar((v) => !v)}
+                  aria-pressed={showNotesBar}
+                  className={`min-h-[36px] px-2.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                    showNotesBar
+                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                      : 'bg-[var(--md-surface-container-low)] text-[var(--md-on-surface-variant)]'
+                  }`}
+                >
+                  {showNotesBar ? (
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>Notes</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (showInspector && inspectorTab === 'stats') {
+                      setShowInspector(false);
+                    } else {
+                      setInspectorTab('stats');
+                      setShowInspector(true);
+                    }
+                  }}
+                  aria-pressed={showInspector && inspectorTab === 'stats'}
+                  className={`min-h-[36px] px-2.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                    showInspector && inspectorTab === 'stats'
+                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                      : 'bg-[var(--md-surface-container-low)] text-[var(--md-on-surface-variant)]'
+                  }`}
+                >
+                  <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Stats</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={onOpenExport}
+                aria-label="Export storyboard PDF"
+                className="min-h-[36px] px-3 rounded-xl bg-[var(--md-primary)] text-[var(--md-on-primary)] text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <FileDown className="w-3.5 h-3.5 shrink-0" />
+                <span>Export</span>
+              </button>
+            </div>
+
+            {/* Desktop Bottom Editing Bar (md+) */}
+            <div className="hidden md:flex items-center justify-between gap-4 px-5 py-2">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <div className="inline-flex items-center gap-0.5 rounded-xl bg-[var(--md-surface-container-low)] px-1 py-0.5">
+                  <button
+                    type="button"
+                    disabled={activeIndex <= 0}
+                    onClick={() => activeIndex > 0 && onSelectFrame(frames[activeIndex - 1].id)}
+                    aria-label="Previous shot"
+                    title="Previous shot"
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container-high)] disabled:opacity-30"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="px-1.5 text-[11px] font-bold tabular-nums text-[var(--md-on-surface)]">
+                    {String(activeIndex + 1).padStart(2, '0')} / {String(frames.length).padStart(2, '0')}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={activeIndex >= frames.length - 1}
+                    onClick={() =>
+                      activeIndex < frames.length - 1 && onSelectFrame(frames[activeIndex + 1].id)
+                    }
+                    aria-label="Next shot"
+                    title="Next shot"
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container-high)] disabled:opacity-30"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {!isReadOnly && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={addingFrame}
+                      onClick={() => void handleAdd()}
+                      className="min-h-[34px] px-3 rounded-xl bg-[var(--md-surface-container)] hover:bg-[var(--md-secondary-container)] hover:text-[var(--md-on-secondary-container)] text-xs font-bold text-[var(--md-on-surface)] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-40"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-[var(--md-primary)]" />
+                      <span>Add Shot</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void onDuplicateFrame(activeFrame)}
+                      className="min-h-[34px] px-3 rounded-xl text-xs font-bold text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container-high)] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Duplicate</span>
+                    </button>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setShowNotesBar((v) => !v)}
+                  className={`min-h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                    showNotesBar
+                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                      : 'text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container-high)]'
+                  }`}
+                >
+                  {showNotesBar ? (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  )}
+                  <span>Notes</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 text-[11px] text-[var(--md-on-surface-variant)] tabular-nums truncate">
+                <span>{board.aspectRatio}</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {frames.length} {frames.length === 1 ? 'shot' : 'shots'}
+                </span>
+                {showShotDurations && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{formatDurationMinutes(totalRuntime)}</span>
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (showInspector && inspectorTab === 'stats') {
+                      setShowInspector(false);
+                    } else {
+                      setInspectorTab('stats');
+                      setShowInspector(true);
+                    }
+                  }}
+                  className={`min-h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                    showInspector && inspectorTab === 'stats'
+                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                      : 'text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container-high)]'
+                  }`}
+                >
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  <span>Stats</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenExport}
+                  className="min-h-[34px] px-4 rounded-xl bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity whitespace-nowrap"
+                >
+                  <FileDown className="w-3.5 h-3.5" />
+                  <span>Export PDF</span>
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+          /* Grid / Empty View Bottom Editing Bar */
+          <div className="px-3 sm:px-5 py-2 flex items-center justify-between gap-3">
+            {!isReadOnly ? (
+              <button
+                type="button"
+                disabled={addingFrame}
+                onClick={() => void handleAdd()}
+                className="min-h-[36px] px-3.5 rounded-xl bg-[var(--md-surface-container)] hover:bg-[var(--md-secondary-container)] hover:text-[var(--md-on-secondary-container)] text-xs font-bold text-[var(--md-on-surface)] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 disabled:opacity-40"
+              >
+                <Plus className="w-3.5 h-3.5 text-[var(--md-primary)]" />
+                <span>Add Shot</span>
+              </button>
+            ) : (
+              <span className="text-xs text-[var(--md-on-surface-variant)]">Read-only</span>
+            )}
+
+            <div className="hidden sm:flex items-center gap-2 text-[11px] text-[var(--md-on-surface-variant)] tabular-nums">
+              <span>{board.aspectRatio}</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {frames.length} {frames.length === 1 ? 'shot' : 'shots'}
+              </span>
+              {showShotDurations && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{formatDurationMinutes(totalRuntime)}</span>
+                </>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenExport}
+              className="min-h-[36px] px-4 rounded-xl bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>Export PDF</span>
+            </button>
+          </div>
+        )}
+      </footer>
     </div>
   );
 };

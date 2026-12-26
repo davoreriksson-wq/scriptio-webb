@@ -502,9 +502,9 @@ export const ScreenplayNavigator: React.FC<ScreenplayNavigatorProps> = ({
       </aside>
 
       {/* Mobile & Tablet slide-over sheet */}
-      <div className="lg:hidden fixed inset-0 z-40 flex">
+      <div className="lg:hidden absolute inset-0 z-40 flex">
         <div
-          className="fixed inset-0 bg-black/45 backdrop-blur-[2px]"
+          className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
           onClick={onClose}
           aria-hidden="true"
         />

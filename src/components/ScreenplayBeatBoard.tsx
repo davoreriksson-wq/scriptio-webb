@@ -215,8 +215,8 @@ export const ScreenplayBeatBoard: React.FC<ScreenplayBeatBoardProps> = ({
                 </div>
 
                 {/* Card Footer */}
-                <div className="pt-2.5 border-t border-[var(--md-outline-variant)]/50 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-[11px] text-[var(--md-on-surface-variant)] tabular-nums">
+                <div className="pt-2.5 border-t border-[var(--md-outline-variant)]/50 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--md-on-surface-variant)] tabular-nums">
                     <span>
                       {Math.max(0, group.items.length - (headingEl ? 1 : 0))}{' '}
                       {group.items.length - (headingEl ? 1 : 0) === 1 ? 'block' : 'blocks'}
@@ -224,7 +224,7 @@ export const ScreenplayBeatBoard: React.FC<ScreenplayBeatBoardProps> = ({
                     {showSceneDurations && headingEl && (
                       <label
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[var(--md-surface-container)] text-[11px] text-[var(--md-on-surface)]"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[var(--md-surface-container)] text-[11px] text-[var(--md-on-surface)] shrink-0"
                       >
                         <Clock className="w-3 h-3 text-[var(--md-primary)] shrink-0" />
                         <input
@@ -252,7 +252,7 @@ export const ScreenplayBeatBoard: React.FC<ScreenplayBeatBoardProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenSceneInScript(group.id)}
-                    className="min-h-[32px] px-3 rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-secondary-container)] hover:text-[var(--md-on-secondary-container)] text-[11px] font-bold text-[var(--md-on-surface)] inline-flex items-center gap-1.5 transition-colors"
+                    className="min-h-[32px] px-3 rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-secondary-container)] hover:text-[var(--md-on-secondary-container)] text-[11px] font-bold text-[var(--md-on-surface)] inline-flex items-center gap-1.5 transition-colors shrink-0"
                   >
                     <FileText className="w-3 h-3" />
                     <span>Edit Scene</span>
