@@ -238,9 +238,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <span>Install on Device</span>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-[var(--md-on-surface-variant)] max-w-xs leading-relaxed">
-              Add Scriptio to your phone, tablet, or desktop home screen for instant access anywhere.
-            </p>
+            <div className="flex items-center gap-3 min-w-0 max-w-xs">
+              <img
+                src="/pwa-192x192.png?v=3"
+                alt="Scriptio app icon"
+                className="w-11 h-11 rounded-2xl shrink-0 shadow-xs"
+              />
+              <p className="text-xs text-[var(--md-on-surface-variant)] leading-relaxed">
+                Add Scriptio to your phone, tablet, or desktop home screen for instant access anywhere.
+              </p>
+            </div>
             <PWAInstallButton />
           </div>
         </section>

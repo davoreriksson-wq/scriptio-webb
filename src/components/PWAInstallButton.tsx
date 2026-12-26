@@ -39,9 +39,16 @@ export const PWAInstallButton: React.FC = () => {
           <div className="w-full sm:max-w-md rounded-t-[28px] sm:rounded-[28px] bg-[var(--md-surface-container-low)] p-6 pb-8 sm:pb-6 shadow-2xl">
             <div className="w-9 h-1 bg-[var(--md-outline)]/40 rounded-full mx-auto mb-5 sm:hidden" />
             <div className="flex items-start justify-between gap-4">
-              <h2 className="font-headline text-xl text-[var(--md-on-surface)]">
-                Install Scriptio
-              </h2>
+              <div className="flex items-center gap-3 min-w-0">
+                <img
+                  src="/pwa-192x192.png?v=3"
+                  alt="Scriptio app icon"
+                  className="w-10 h-10 rounded-xl shrink-0 shadow-xs"
+                />
+                <h2 className="font-headline text-xl text-[var(--md-on-surface)]">
+                  Install Scriptio
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowGuide(false)}
