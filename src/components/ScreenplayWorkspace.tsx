@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRightToLine,
   ArrowUp,
+  BookOpen,
   Camera,
   Check,
   ChevronDown,
@@ -26,12 +27,12 @@ import {
   MessageSquare,
   PanelLeft,
   Parentheses,
+  Pencil,
   Plus,
   Redo2,
   Replace,
   Search,
   Settings,
-  SlidersHorizontal,
   StickyNote,
   Trash2,
   Undo2,
@@ -72,6 +73,7 @@ import { FrameThumbnail } from './FrameThumbnail';
 import { KeyboardShortcutsModal } from './KeyboardShortcutsModal';
 import { ScreenplayBeatBoard } from './ScreenplayBeatBoard';
 import { ScreenplayNavigator } from './ScreenplayNavigator';
+import { ScreenplayTitlePage } from './ScreenplayTitlePage';
 
 interface ScreenplayWorkspaceProps {
   script: Screenplay;
@@ -194,9 +196,9 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
   const [activeElementId, setActiveElementId] = useState<string | null>(
     script.elements[0]?.id ?? null
   );
-  const [showMetaDrawer, setShowMetaDrawer] = useState(false);
+  const [editingHeaderTitle, setEditingHeaderTitle] = useState(false);
   const [showNavigator, setShowNavigator] = useState(false);
-  const [viewMode, setViewMode] = useState<'script' | 'cards'>('script');
+  const [viewMode, setViewMode] = useState<'script' | 'cards' | 'title'>('script');
   const [openMenu, setOpenMenu] = useState<'style' | 'insert' | null>(null);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const [quickPickerOpen, setQuickPickerOpen] = useState(false);
@@ -251,8 +253,51 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
   const [collapsedSceneIds, setCollapsedSceneIds] = useState<Record<string, boolean>>({});
 
   const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const headerTitleContainerRef = useRef<HTMLDivElement | null>(null);
+  const headerTitleTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const sceneBlockRefs = useRef<Record<string, HTMLElement | null>>({});
+
+  // Auto-size & focus the multi-line header title editor when opened
+  useEffect(() => {
+    if (!editingHeaderTitle) return;
+    const ta = headerTitleTextareaRef.current;
+    if (ta) {
+      ta.focus();
+      const len = ta.value.length;
+      ta.setSelectionRange(len, len);
+      ta.style.height = 'auto';
+      ta.style.height = `${ta.scrollHeight}px`;
+    }
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        headerTitleContainerRef.current &&
+        !headerTitleContainerRef.current.contains(e.target as Node)
+      ) {
+        setEditingHeaderTitle(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setEditingHeaderTitle(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [editingHeaderTitle]);
+
+  useEffect(() => {
+    if (!editingHeaderTitle) return;
+    const ta = headerTitleTextareaRef.current;
+    if (ta) {
+      ta.style.height = 'auto';
+      ta.style.height = `${ta.scrollHeight}px`;
+    }
+  }, [script.title, editingHeaderTitle]);
 
   // Reset history & collapse state when switching to another screenplay
   useEffect(() => {
@@ -262,6 +307,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
     setRedoStack([]);
     setCollapsedSceneIds({});
     setOpenNoteSceneIds({});
+    setEditingHeaderTitle(false);
     setShowFindBar(false);
     setFindQuery('');
     setReplaceQuery('');
@@ -623,7 +669,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
       // Cmd/Ctrl + Shift + B -> Toggle Beat Board Cards / Script view
       if (mod && e.shiftKey && !e.altKey && key === 'b') {
         e.preventDefault();
-        setViewMode((m) => (m === 'script' ? 'cards' : 'script'));
+        setViewMode((m) => (m === 'cards' ? 'script' : 'cards'));
         return;
       }
 
@@ -643,8 +689,8 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
         return;
       }
 
-      // Preserve native editing shortcuts inside non-script <input> / <select> fields
-      if (isNonScriptInput) {
+      // Preserve native editing shortcuts inside non-script fields, header title editor, or non-script views
+      if (isNonScriptInput || editingHeaderTitle || viewMode !== 'script') {
         return;
       }
 
@@ -721,6 +767,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
     handleRedo,
     activeElementId,
     viewMode,
+    editingHeaderTitle,
     showShortcutsModal,
     onOpenExport,
     pushUndoSnapshot,
@@ -1530,16 +1577,29 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
             <ArrowLeft className="w-5 h-5" />
           </button>
 
-          <div className="min-w-0 flex-1 flex items-center gap-3">
-            <input
-              type="text"
-              value={script.title}
-              maxLength={SCREENPLAY_LIMITS.TITLE_MAX}
-              onChange={(e) => onUpdateScript({ title: e.target.value })}
-              aria-label="Screenplay title"
-              className="w-full max-w-[340px] md:max-w-[440px] xl:max-w-[560px] bg-transparent font-headline text-base sm:text-xl md:text-2xl lg:text-[28px] leading-tight tracking-tight text-[var(--md-on-surface)] focus:outline-none focus:bg-[var(--md-surface-container-low)] rounded-lg px-1.5 -mx-1.5 py-0.5 truncate"
-            />
-            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-[var(--md-on-surface-variant)] shrink-0 tabular-nums">
+          <div
+            ref={headerTitleContainerRef}
+            className="relative min-w-0 flex-1 flex items-center gap-3"
+          >
+            <button
+              type="button"
+              onClick={() => setEditingHeaderTitle((v) => !v)}
+              aria-expanded={editingHeaderTitle}
+              aria-label="Edit screenplay title"
+              title={script.title || 'Click to edit screenplay title'}
+              className={`group/title min-w-0 max-w-full inline-flex items-center gap-1.5 text-left rounded-lg px-2 -mx-2 py-1 transition-colors ${
+                editingHeaderTitle
+                  ? 'bg-[var(--md-surface-container-low)]'
+                  : 'hover:bg-[var(--md-surface-container-low)]'
+              }`}
+            >
+              <span className="font-headline text-base sm:text-xl md:text-2xl lg:text-[28px] leading-tight tracking-tight text-[var(--md-on-surface)] truncate">
+                {script.title || 'Untitled Screenplay'}
+              </span>
+              <Pencil className="w-3.5 h-3.5 text-[var(--md-on-surface-variant)] opacity-45 group-hover/title:opacity-90 transition-opacity shrink-0" />
+            </button>
+
+            <span className="hidden xl:inline-flex items-center gap-1 text-[11px] text-[var(--md-on-surface-variant)] shrink-0 tabular-nums">
               {scenes.length} {scenes.length === 1 ? 'scene' : 'scenes'} · ~{script.pageCount}p
               {showSceneDurations && (
                 <>
@@ -1550,6 +1610,71 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
                 </>
               )}
             </span>
+
+            {/* Full-Visibility Multi-Line Title Editor Popover (never clips long titles) */}
+            {editingHeaderTitle && (
+              <div
+                role="dialog"
+                aria-label="Edit screenplay title"
+                className="fixed sm:absolute left-3 right-3 sm:left-0 sm:right-auto top-14 sm:top-full sm:mt-2 z-50 sm:w-[min(calc(100vw-3rem),640px)] rounded-2xl bg-[var(--md-surface-container-high)] border border-[var(--md-outline-variant)]/80 shadow-2xl p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[var(--md-on-surface-variant)]">
+                    Screenplay Title
+                  </span>
+                  <span className="text-[11px] text-[var(--md-on-surface-variant)] tabular-nums">
+                    {script.title.length} / {SCREENPLAY_LIMITS.TITLE_MAX}
+                  </span>
+                </div>
+
+                <textarea
+                  ref={headerTitleTextareaRef}
+                  rows={1}
+                  value={script.title}
+                  maxLength={SCREENPLAY_LIMITS.TITLE_MAX}
+                  onChange={(e) => {
+                    const cleaned = e.target.value
+                      .replace(/\r?\n/g, ' ')
+                      .slice(0, SCREENPLAY_LIMITS.TITLE_MAX);
+                    onUpdateScript({ title: cleaned });
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      setEditingHeaderTitle(false);
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      setEditingHeaderTitle(false);
+                    }
+                  }}
+                  placeholder="Enter full screenplay title..."
+                  aria-label="Screenplay title"
+                  className="w-full rounded-xl bg-[var(--md-surface-card)] px-3.5 py-2.5 font-headline text-lg sm:text-2xl leading-snug tracking-tight text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/45 resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/45"
+                />
+
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingHeaderTitle(false);
+                      setViewMode('title');
+                    }}
+                    className="min-h-[34px] px-3 rounded-xl text-xs font-bold text-[var(--md-primary)] hover:bg-[var(--md-surface-container-highest)] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Edit Title Page</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setEditingHeaderTitle(false)}
+                    className="min-h-[34px] px-4 rounded-xl bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-bold hover:opacity-90 transition-opacity whitespace-nowrap"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1599,7 +1724,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
 
           <button
             type="button"
-            onClick={() => setViewMode((m) => (m === 'script' ? 'cards' : 'script'))}
+            onClick={() => setViewMode((m) => (m === 'cards' ? 'script' : 'cards'))}
             aria-label={viewMode === 'cards' ? 'Switch to script view' : 'Switch to beat board cards'}
             title={viewMode === 'cards' ? 'Script editor view' : 'Beat Board index cards'}
             className={`min-h-[34px] min-w-[34px] sm:min-h-[36px] sm:min-w-[36px] lg:px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-bold transition-colors ${
@@ -1662,17 +1787,18 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
 
           <button
             type="button"
-            onClick={() => setShowMetaDrawer((v) => !v)}
-            aria-label="Title page and storyboard link"
-            title="Title page & storyboard link"
-            className={`min-h-[34px] min-w-[34px] sm:min-h-[36px] sm:min-w-[36px] lg:px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-bold transition-colors ${
-              showMetaDrawer
+            onClick={() => setViewMode((m) => (m === 'title' ? 'script' : 'title'))}
+            aria-pressed={viewMode === 'title'}
+            aria-label={viewMode === 'title' ? 'Return to screenplay editor' : 'Open visual title page editor'}
+            title={viewMode === 'title' ? 'Back to script' : 'Visual Title Page & Storyboard Link'}
+            className={`min-h-[34px] min-w-[34px] sm:min-h-[36px] sm:min-w-[36px] lg:px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
+              viewMode === 'title'
                 ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
                 : 'text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)]'
             }`}
           >
-            <SlidersHorizontal className="w-4 h-4" />
-            <span className="hidden lg:inline">Info</span>
+            <BookOpen className="w-4 h-4 shrink-0" />
+            <span className="hidden lg:inline">Title Page</span>
           </button>
 
           <button
@@ -2100,74 +2226,9 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
       </div>
       )}
 
-      {/* Collapsible Title Page Metadata & Linked Storyboard Drawer */}
-      {showMetaDrawer && (
-        <div className="shrink-0 bg-[var(--md-surface-container-low)] border-y border-[var(--md-outline-variant)]/70 px-4 sm:px-6 py-3.5">
-          <div className="max-w-[816px] mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <label className="block">
-              <span className="block text-[10px] uppercase tracking-widest text-[var(--md-on-surface-variant)] mb-1">
-                Written By
-              </span>
-              <input
-                type="text"
-                value={script.author}
-                maxLength={SCREENPLAY_LIMITS.AUTHOR_MAX}
-                onChange={(e) => onUpdateScript({ author: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-[var(--md-surface-card)] text-xs focus:outline-none"
-              />
-            </label>
-
-            <label className="block">
-              <span className="block text-[10px] uppercase tracking-widest text-[var(--md-on-surface-variant)] mb-1">
-                Draft Label
-              </span>
-              <input
-                type="text"
-                value={script.draftLabel}
-                maxLength={SCREENPLAY_LIMITS.DRAFT_LABEL_MAX}
-                onChange={(e) => onUpdateScript({ draftLabel: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-[var(--md-surface-card)] text-xs focus:outline-none"
-              />
-            </label>
-
-            <label className="block">
-              <span className="block text-[10px] uppercase tracking-widest text-[var(--md-on-surface-variant)] mb-1">
-                Contact (Title Page)
-              </span>
-              <input
-                type="text"
-                value={script.contact}
-                maxLength={SCREENPLAY_LIMITS.CONTACT_MAX}
-                onChange={(e) => onUpdateScript({ contact: e.target.value })}
-                placeholder="Email or production office"
-                className="w-full px-3 py-2 rounded-xl bg-[var(--md-surface-card)] text-xs focus:outline-none"
-              />
-            </label>
-
-            <label className="block">
-              <span className="block text-[10px] uppercase tracking-widest text-[var(--md-on-surface-variant)] mb-1">
-                Linked Storyboard
-              </span>
-              <select
-                value={script.linkedBoardId || ''}
-                onChange={(e) => onUpdateScript({ linkedBoardId: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-[var(--md-surface-card)] text-xs focus:outline-none"
-              >
-                <option value="">No linked storyboard</option>
-                {boards.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        </div>
-      )}
-
       </div>
 
-      {/* Main Workspace Area: Collapsible Navigator + Script Editor or Beat Board */}
+      {/* Main Workspace Area: Collapsible Navigator + Title Page, Beat Board, or Script Editor */}
       <div className="relative flex-1 min-h-0 flex overflow-hidden">
         <ScreenplayNavigator
           isOpen={showNavigator}
@@ -2182,7 +2243,18 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
           onClose={() => setShowNavigator(false)}
         />
 
-        {viewMode === 'cards' ? (
+        {viewMode === 'title' ? (
+          <ScreenplayTitlePage
+            script={script}
+            stats={stats}
+            boards={boards}
+            showSceneDurations={showSceneDurations}
+            onUpdateScript={onUpdateScript}
+            onBackToScript={() => setViewMode('script')}
+            onOpenExport={onOpenExport}
+            onOpenBoard={(boardId) => onOpenBoardFrame(boardId)}
+          />
+        ) : viewMode === 'cards' ? (
           <ScreenplayBeatBoard
             sceneGroups={sceneGroups}
             activeGroupIndex={activeGroupIndex}
@@ -3078,6 +3150,47 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
               </button>
             </div>
           </>
+        ) : viewMode === 'title' ? (
+          /* Visual Title Page Bottom Bar */
+          <div className="px-3 sm:px-5 py-2 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setViewMode('script')}
+              className="min-h-[36px] px-3.5 rounded-xl bg-[var(--md-surface-container)] hover:bg-[var(--md-secondary-container)] hover:text-[var(--md-on-secondary-container)] text-xs font-bold text-[var(--md-on-surface)] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+            >
+              <FileText className="w-3.5 h-3.5 text-[var(--md-primary)]" />
+              <span>Back to Script</span>
+            </button>
+
+            <div className="hidden sm:flex items-center gap-2 text-[11px] text-[var(--md-on-surface-variant)] tabular-nums">
+              <span>Title Page</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {scenes.length} {scenes.length === 1 ? 'scene' : 'scenes'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>~{script.pageCount}p</span>
+              {showSceneDurations && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {stats.plannedSceneMinutes > 0
+                      ? formatMinutes(stats.plannedSceneMinutes)
+                      : `~${stats.estimatedMinutes} min`}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenExport}
+              className="min-h-[36px] px-4 rounded-xl bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>Export PDF / FDX</span>
+            </button>
+          </div>
         ) : (
           /* Beat Board Bottom Editing Bar */
           <div className="px-3 sm:px-5 py-2 flex items-center justify-between gap-3">

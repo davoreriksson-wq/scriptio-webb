@@ -108,7 +108,12 @@ export function buildFinalDraftXml(script: Screenplay): string {
   const titleXml = escapeXml((script.title || 'UNTITLED SCREENPLAY').toUpperCase());
   const authorXml = escapeXml(script.author || 'Writer');
   const draftXml = escapeXml(script.draftLabel || '');
-  const contactXml = escapeXml(script.contact || '');
+  const contactLinesXml = (script.contact || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => `<Paragraph Alignment="Left"><Text>${escapeXml(line)}</Text></Paragraph>`)
+    .join('\n      ');
 
   return `<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
 <FinalDraft DocumentType="Script" Template="No" Version="5">
@@ -126,11 +131,7 @@ export function buildFinalDraftXml(script: Screenplay): string {
       <Paragraph Alignment="Center">
         <Text>${authorXml}</Text>
       </Paragraph>
-      ${
-        contactXml
-          ? `<Paragraph Alignment="Left"><Text>${contactXml}</Text></Paragraph>`
-          : ''
-      }
+      ${contactLinesXml}
       ${
         draftXml
           ? `<Paragraph Alignment="Right"><Text>${draftXml}</Text></Paragraph>`

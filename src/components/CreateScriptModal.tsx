@@ -84,18 +84,30 @@ export const CreateScriptModal: React.FC<CreateScriptModalProps> = ({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <label className="block">
-            <span className="block text-[10px] uppercase tracking-widest text-[var(--md-on-surface-variant)] mb-1">
-              Screenplay Title *
-            </span>
-            <input
-              type="text"
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="text-[10px] uppercase tracking-widest text-[var(--md-on-surface-variant)]">
+                Screenplay Title *
+              </span>
+              <span className="text-[10px] text-[var(--md-on-surface-variant)] tabular-nums">
+                {title.length}/{SCREENPLAY_LIMITS.TITLE_MAX}
+              </span>
+            </div>
+            <textarea
+              rows={2}
               required
               autoFocus
               maxLength={SCREENPLAY_LIMITS.TITLE_MAX}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) =>
+                setTitle(e.target.value.replace(/\r?\n/g, ' ').slice(0, SCREENPLAY_LIMITS.TITLE_MAX))
+              }
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                }
+              }}
               placeholder="e.g. THE MIDNIGHT HARBOR"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--md-surface-card)] text-sm font-bold focus:outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--md-surface-card)] text-sm font-bold leading-snug resize-none focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/40"
             />
           </label>
 
