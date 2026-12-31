@@ -30,8 +30,8 @@ const SECTION_TABS: {
   { id: 'contact', label: 'Kontakt & Feedback', title: 'Kontakt & Feedback', icon: Mail },
 ];
 
-const CONTACT_EMAIL = '[din@epost.se]';
-const CONTROLLER_NAME = '[Ditt namn / företagsnamn]';
+const CONTACT_EMAIL = 'davor.eriksson@gmail.com';
+const CONTROLLER_NAME = 'Davor Radic Eriksson';
 
 export const InfoModal: React.FC<InfoModalProps> = ({
   isOpen,

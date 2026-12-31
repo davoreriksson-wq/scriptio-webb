@@ -1706,63 +1706,6 @@ function StudioApp() {
         )}
       </main>
 
-      {/* Discreet Swedish Transparency & Legal Footer */}
-      {!isFullscreenEditor && (
-        <footer
-          aria-label="Användarinformation och juridisk information"
-          className="border-t border-[var(--md-outline-variant)]/50 bg-[var(--md-surface)] pt-6 pb-24 sm:pb-24 px-4 sm:px-6 lg:px-8"
-        >
-          <div className="max-w-[1400px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[var(--md-on-surface-variant)]">
-            <nav
-              aria-label="Informationslänkar"
-              className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5"
-            >
-              <button
-                type="button"
-                onClick={() => setInfoModalSection('how-it-works')}
-                className="hover:text-[var(--md-on-surface)] hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] rounded px-0.5 py-0.5 transition-colors whitespace-nowrap"
-              >
-                Så funkar det
-              </button>
-              <span aria-hidden="true" className="opacity-45">
-                ·
-              </span>
-              <button
-                type="button"
-                onClick={() => setInfoModalSection('privacy')}
-                className="hover:text-[var(--md-on-surface)] hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] rounded px-0.5 py-0.5 transition-colors whitespace-nowrap"
-              >
-                Integritetspolicy
-              </button>
-              <span aria-hidden="true" className="opacity-45">
-                ·
-              </span>
-              <button
-                type="button"
-                onClick={() => setInfoModalSection('terms')}
-                className="hover:text-[var(--md-on-surface)] hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] rounded px-0.5 py-0.5 transition-colors whitespace-nowrap"
-              >
-                Användarvillkor
-              </button>
-              <span aria-hidden="true" className="opacity-45">
-                ·
-              </span>
-              <button
-                type="button"
-                onClick={() => setInfoModalSection('contact')}
-                className="hover:text-[var(--md-on-surface)] hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] rounded px-0.5 py-0.5 transition-colors whitespace-nowrap"
-              >
-                Kontakt &amp; Feedback
-              </button>
-            </nav>
-
-            <p className="text-[11px] text-[var(--md-on-surface-variant)]/85">
-              Innehållet genereras av AI och kan innehålla fel.
-            </p>
-          </div>
-        </footer>
-      )}
-
       {/* Hidden file input for importing Final Draft (.fdx), Fountain (.fountain), or plain-text scripts */}
       <input
         ref={importScriptInputRef}
