@@ -21,6 +21,7 @@ import {
   FileText,
   Film,
   GripVertical,
+  HelpCircle,
   Keyboard,
   LayoutGrid,
   Link2,
@@ -82,6 +83,7 @@ interface ScreenplayWorkspaceProps {
   focusSceneId?: string | null;
   onClearFocusScene?: () => void;
   onBackToLibrary: () => void;
+  onOpenHelp: () => void;
   onOpenSettings: () => void;
   onOpenExport: () => void;
   onUpdateScript: (
@@ -185,6 +187,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
   focusSceneId,
   onClearFocusScene,
   onBackToLibrary,
+  onOpenHelp,
   onOpenSettings,
   onOpenExport,
   onUpdateScript,
@@ -1803,10 +1806,20 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
 
           <button
             type="button"
+            onClick={onOpenHelp}
+            aria-label="Hjälp – Så funkar det"
+            title="Så funkar det"
+            className="min-h-[34px] min-w-[34px] sm:min-h-[36px] sm:min-w-[36px] rounded-full flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] transition-colors"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenSettings}
             aria-label="Open settings"
             title="Settings"
-            className="min-h-[34px] min-w-[34px] sm:min-h-[36px] sm:min-w-[36px] rounded-full flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)] transition-colors"
+            className="min-h-[34px] min-w-[34px] sm:min-h-[36px] sm:min-w-[36px] rounded-full flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] transition-colors"
           >
             <Settings className="w-4 h-4" />
           </button>
@@ -2799,7 +2812,7 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
           })}
 
           {/* Add New Scene Container button */}
-          <div className="pt-1 flex justify-center">
+          <div className="pt-1 flex flex-col items-center gap-3">
             <button
               type="button"
               onClick={() => handleInsertNewScene('INT. ', sceneGroups.length - 1)}
@@ -2808,6 +2821,9 @@ export const ScreenplayWorkspace: React.FC<ScreenplayWorkspaceProps> = ({
               <Plus className="w-3.5 h-3.5" />
               <span>New Scene</span>
             </button>
+            <p className="text-[11px] text-center text-[var(--md-on-surface-variant)]/80 max-w-md">
+              AI kan göra misstag. Granska viktig information och ange inga känsliga personuppgifter.
+            </p>
           </div>
         </div>
       </div>

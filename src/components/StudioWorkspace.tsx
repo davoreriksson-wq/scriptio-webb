@@ -14,6 +14,7 @@ import {
   FileDown,
   FileText,
   Grid3x3,
+  HelpCircle,
   Keyboard,
   Layers,
   LayoutGrid,
@@ -61,6 +62,7 @@ interface StudioWorkspaceProps {
   screenplays: Screenplay[];
   activeFrameId: string | null;
   onBackToLibrary: () => void;
+  onOpenHelp: () => void;
   onOpenSettings: () => void;
   onOpenExport: () => void;
   onOpenScriptScene: (scriptId: string, sceneId?: string) => void;
@@ -103,6 +105,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   screenplays,
   activeFrameId,
   onBackToLibrary,
+  onOpenHelp,
   onOpenSettings,
   onOpenExport,
   onOpenScriptScene,
@@ -619,10 +622,20 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 
           <button
             type="button"
+            onClick={onOpenHelp}
+            aria-label="Hjälp – Så funkar det"
+            title="Så funkar det"
+            className="min-h-[36px] min-w-[36px] rounded-full flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] transition-colors"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenSettings}
             aria-label="Open settings"
             title="Settings"
-            className="min-h-[36px] min-w-[36px] rounded-full flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)] transition-colors"
+            className="min-h-[36px] min-w-[36px] rounded-full flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] transition-colors"
           >
             <Settings className="w-4 h-4" />
           </button>
@@ -1366,7 +1379,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               </div>
 
               {showNotesBar && (
-                <div className="px-4 sm:px-6 py-2.5">
+                <div className="px-4 sm:px-6 py-2.5 space-y-1.5">
                   <textarea
                     rows={2}
                     value={activeFrame.actionDescription}
@@ -1379,6 +1392,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     aria-label="Shot notes"
                     className="w-full bg-transparent resize-none text-xs sm:text-sm text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/45 focus:outline-none leading-relaxed"
                   />
+                  <p className="text-[11px] text-[var(--md-on-surface-variant)]/80">
+                    AI kan göra misstag. Granska viktig information och ange inga känsliga personuppgifter.
+                  </p>
                 </div>
               )}
             </section>

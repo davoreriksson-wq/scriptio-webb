@@ -149,6 +149,10 @@ export const CreateBoardModal: React.FC<CreateBoardModalProps> = ({
             />
           </div>
 
+          <p className="text-[11px] text-[var(--md-on-surface-variant)]/85 leading-relaxed">
+            AI kan göra misstag. Granska viktig information och ange inga känsliga personuppgifter.
+          </p>
+
           {error && <p className="text-xs font-bold text-[var(--md-primary)]">{error}</p>}
 
           <div className="pt-2 flex items-center justify-end gap-2.5">

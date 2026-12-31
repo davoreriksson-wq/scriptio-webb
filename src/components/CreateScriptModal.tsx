@@ -175,6 +175,10 @@ export const CreateScriptModal: React.FC<CreateScriptModalProps> = ({
             </label>
           )}
 
+          <p className="text-[11px] text-[var(--md-on-surface-variant)]/85 leading-relaxed">
+            AI kan göra misstag. Granska viktig information och ange inga känsliga personuppgifter.
+          </p>
+
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--md-outline-variant)]">
             <button
               type="button"

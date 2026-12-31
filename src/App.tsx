@@ -4,6 +4,7 @@ import {
   Clapperboard,
   Cloud,
   FileText,
+  HelpCircle,
   Moon,
   Settings,
   Sun,
@@ -14,6 +15,7 @@ import { CreateBoardModal } from './components/CreateBoardModal';
 import { CreateScriptModal } from './components/CreateScriptModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FabSpeedDial, type SpeedDialAction } from './components/FabSpeedDial';
+import { InfoModal, type InfoModalSection } from './components/InfoModal';
 import { PdfExportModal } from './components/PdfExportModal';
 import { ScreenplayWorkspace } from './components/ScreenplayWorkspace';
 import { ScriptPdfExportModal } from './components/ScriptPdfExportModal';
@@ -142,6 +144,7 @@ function StudioApp() {
   const [showBoardExportModal, setShowBoardExportModal] = useState(false);
   const [showScriptExportModal, setShowScriptExportModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [infoModalSection, setInfoModalSection] = useState<InfoModalSection | null>(null);
   const [fabMenuOpen, setFabMenuOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const importScriptInputRef = useRef<HTMLInputElement | null>(null);
@@ -1610,10 +1613,20 @@ function StudioApp() {
 
               <button
                 type="button"
+                onClick={() => setInfoModalSection('how-it-works')}
+                aria-label="Hjälp – Så funkar det"
+                title="Så funkar det"
+                className="min-h-[40px] min-w-[40px] rounded-full bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container-high)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] inline-flex items-center justify-center transition-colors shrink-0"
+              >
+                <HelpCircle className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
                 onClick={toggleTheme}
                 aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
                 title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                className="min-h-[40px] min-w-[40px] rounded-full bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container-high)] inline-flex items-center justify-center transition-colors shrink-0"
+                className="min-h-[40px] min-w-[40px] rounded-full bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container-high)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] inline-flex items-center justify-center transition-colors shrink-0"
               >
                 {theme === 'dark' ? (
                   <Sun className="w-4 h-4 text-[var(--md-primary)]" />
@@ -1626,7 +1639,7 @@ function StudioApp() {
                 type="button"
                 onClick={() => setShowSettingsModal(true)}
                 aria-label="Open settings"
-                className="min-h-[40px] min-w-[40px] px-2.5 sm:px-3.5 py-2 rounded-full bg-[var(--md-surface-container)] text-xs font-bold text-[var(--md-on-surface)] inline-flex items-center justify-center gap-2 hover:bg-[var(--md-surface-container-high)] transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[40px] min-w-[40px] px-2.5 sm:px-3.5 py-2 rounded-full bg-[var(--md-surface-container)] text-xs font-bold text-[var(--md-on-surface)] inline-flex items-center justify-center gap-2 hover:bg-[var(--md-surface-container-high)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] transition-colors whitespace-nowrap shrink-0"
               >
                 <Settings className="w-4 h-4 text-[var(--md-on-surface-variant)]" />
                 <span className="hidden sm:inline">Settings</span>
@@ -1646,6 +1659,7 @@ function StudioApp() {
             focusSceneId={focusSceneId}
             onClearFocusScene={() => setFocusSceneId(null)}
             onBackToLibrary={goHome}
+            onOpenHelp={() => setInfoModalSection('how-it-works')}
             onOpenSettings={() => setShowSettingsModal(true)}
             onOpenExport={() => setShowScriptExportModal(true)}
             onUpdateScript={handleUpdateScript}
@@ -1660,6 +1674,7 @@ function StudioApp() {
             screenplays={allScripts}
             activeFrameId={activeFrameId}
             onBackToLibrary={goHome}
+            onOpenHelp={() => setInfoModalSection('how-it-works')}
             onOpenSettings={() => setShowSettingsModal(true)}
             onOpenExport={() => setShowBoardExportModal(true)}
             onOpenScriptScene={handleOpenScriptScene}
@@ -1690,6 +1705,63 @@ function StudioApp() {
           />
         )}
       </main>
+
+      {/* Discreet Swedish Transparency & Legal Footer */}
+      {!isFullscreenEditor && (
+        <footer
+          aria-label="Användarinformation och juridisk information"
+          className="border-t border-[var(--md-outline-variant)]/50 bg-[var(--md-surface)] pt-6 pb-24 sm:pb-24 px-4 sm:px-6 lg:px-8"
+        >
+          <div className="max-w-[1400px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[var(--md-on-surface-variant)]">
+            <nav
+              aria-label="Informationslänkar"
+              className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5"
+            >
+              <button
+                type="button"
+                onClick={() => setInfoModalSection('how-it-works')}
+                className="hover:text-[var(--md-on-surface)] hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] rounded px-0.5 py-0.5 transition-colors whitespace-nowrap"
+              >
+                Så funkar det
+              </button>
+              <span aria-hidden="true" className="opacity-45">
+                ·
+              </span>
+              <button
+                type="button"
+                onClick={() => setInfoModalSection('privacy')}
+                className="hover:text-[var(--md-on-surface)] hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] rounded px-0.5 py-0.5 transition-colors whitespace-nowrap"
+              >
+                Integritetspolicy
+              </button>
+              <span aria-hidden="true" className="opacity-45">
+                ·
+              </span>
+              <button
+                type="button"
+                onClick={() => setInfoModalSection('terms')}
+                className="hover:text-[var(--md-on-surface)] hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] rounded px-0.5 py-0.5 transition-colors whitespace-nowrap"
+              >
+                Användarvillkor
+              </button>
+              <span aria-hidden="true" className="opacity-45">
+                ·
+              </span>
+              <button
+                type="button"
+                onClick={() => setInfoModalSection('contact')}
+                className="hover:text-[var(--md-on-surface)] hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] rounded px-0.5 py-0.5 transition-colors whitespace-nowrap"
+              >
+                Kontakt &amp; Feedback
+              </button>
+            </nav>
+
+            <p className="text-[11px] text-[var(--md-on-surface-variant)]/85">
+              Innehållet genereras av AI och kan innehålla fel.
+            </p>
+          </div>
+        </footer>
+      )}
 
       {/* Hidden file input for importing Final Draft (.fdx), Fountain (.fountain), or plain-text scripts */}
       <input
@@ -1809,6 +1881,13 @@ function StudioApp() {
           onClose={() => setShowScriptExportModal(false)}
         />
       )}
+
+      <InfoModal
+        isOpen={infoModalSection !== null}
+        section={infoModalSection || 'how-it-works'}
+        onChangeSection={(nextSection) => setInfoModalSection(nextSection)}
+        onClose={() => setInfoModalSection(null)}
+      />
     </div>
   );
 }
