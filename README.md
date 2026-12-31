@@ -191,4 +191,6 @@ The development server runs on `http://localhost:3000`.
 
 ## License
 
-Add your preferred license (for example, MIT) in a `LICENSE` file before publishing.
+- **Source Code:** The source code of this web app is licensed under the [MIT License](./LICENSE).
+- **Creative Content & Media:** Original creative content and media (such as videos, images, audio, and text) created by the author are licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+- **Third-Party Assets:** Third-party libraries, APIs, and external assets remain subject to their respective licenses.
